@@ -76,10 +76,10 @@ class Sounds(private val scope: CoroutineScope) {
         AudioAttributes.USAGE_MEDIA,
     )
 
-    /** Авария: сирена три раза по каналу будильника, слышна даже при тихом звонке. */
+    /** Один цикл сирены (около секунды) по каналу будильника; повторяется, пока тревога не сброшена. */
     fun alarm() {
         val parts = mutableListOf<ShortArray>()
-        repeat(4) {
+        repeat(1) {
             parts += tone(1000.0, 180, 1.0); parts += tone(700.0, 180, 1.0)
             parts += tone(1000.0, 180, 1.0); parts += tone(700.0, 180, 1.0)
             parts += silence(220)

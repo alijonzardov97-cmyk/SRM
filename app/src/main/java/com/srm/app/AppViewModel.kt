@@ -60,6 +60,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         settings = { _settings.value },
         stock = { _inventory.value[it] ?: Float.MAX_VALUE },
         onFinished = ::batchFinished,
+        onAborted = ::batchAborted,
     )
 
     val calibrator = Calibrator(viewModelScope, machine) { node, e ->
@@ -69,14 +70,36 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val sounds = Sounds(viewModelScope)
 
+    /** Тревога горит и сирена звучит, пока пользователь не нажмёт «Сбросить тревогу». */
+    private val _alarm = MutableStateFlow(false)
+    val alarm: StateFlow<Boolean> = _alarm.asStateFlow()
+    private var alarmJob: kotlinx.coroutines.Job? = null
+
+    private fun raiseAlarm() {
+        _alarm.value = true
+        alarmJob?.cancel()
+        alarmJob = viewModelScope.launch {
+            while (_alarm.value) {
+                if (_settings.value.sound) sounds.alarm()
+                kotlinx.coroutines.delay(1100)
+            }
+        }
+    }
+
+    fun resetAlarm() {
+        _alarm.value = false
+        alarmJob?.cancel()
+        alarmJob = null
+        runner.reset()
+    }
+
     init {
         viewModelScope.launch {
             runner.events.collect { e ->
-                if (!_settings.value.sound) return@collect
                 when (e) {
-                    BatchEvent.START -> sounds.start()
-                    BatchEvent.DONE -> sounds.done()
-                    BatchEvent.ALARM -> sounds.alarm()
+                    BatchEvent.ALARM -> raiseAlarm()
+                    BatchEvent.START -> if (_settings.value.sound) sounds.start()
+                    BatchEvent.DONE -> if (_settings.value.sound) sounds.done()
                 }
             }
         }
@@ -119,8 +142,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun startBatch() {
+        if (_alarm.value) return
         runner.start(selected)
         _screen.value = Screen.Dosing
+    }
+
+    private fun batchAborted(dosed: Map<Node, Float>) {
+        if (dosed.values.all { it <= 0f }) return
+        _inventory.update { inv -> inv.mapValues { (n, v) -> (v - (dosed[n] ?: 0f)).coerceAtLeast(0f) } }
+        store.saveInventory(_inventory.value)
     }
 
     private fun batchFinished(recipe: Recipe, dosed: Map<Node, Float>) {

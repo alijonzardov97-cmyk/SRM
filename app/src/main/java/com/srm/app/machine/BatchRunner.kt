@@ -55,6 +55,7 @@ class BatchRunner(
     private val settings: () -> Settings,
     private val stock: (Node) -> Float,
     private val onFinished: (Recipe, Map<Node, Float>) -> Unit,
+    private val onAborted: (Map<Node, Float>) -> Unit,
 ) {
     private val ble = machine.ble
     private val _ui = MutableStateFlow(BatchUi())
@@ -64,6 +65,7 @@ class BatchRunner(
     val events: SharedFlow<BatchEvent> = _events.asSharedFlow()
 
     private var job: Job? = null
+    private val dosedNow = mutableMapOf<Node, Float>()
     @Volatile private var paused = false
 
     private val order = listOf(Node.AUGER, Node.PUMP_A, Node.PUMP_B, Node.PUMP_C)
@@ -92,9 +94,12 @@ class BatchRunner(
         } + StageUi("Перемешивание", Color(0xFFFF6BD6), settings().mixSeconds.toFloat(), 0f, StageStatus.PENDING, true)
         _ui.value = BatchUi(recipe.name, active = true, stages = stages)
         _events.tryEmit(BatchEvent.START)
+        dosedNow.clear()
         job = scope.launch {
+            var completed = false
             try {
                 execute(recipe)
+                completed = true
             } catch (e: CancellationException) {
                 throw e
             } catch (e: BatchError) {
@@ -102,6 +107,8 @@ class BatchRunner(
                 _events.tryEmit(BatchEvent.ALARM)
             } finally {
                 machine.stopAll()
+                // оборванная партия: уже налитое всё равно списывается с остатков
+                if (!completed) onAborted(dosedNow.toMap())
             }
         }
     }
@@ -143,7 +150,7 @@ class BatchRunner(
         ensureLink()
         ble.send(SrmProtocol.command(SrmProtocol.CMD_TARE))
         delay(1500)
-        val dosed = mutableMapOf<Node, Float>()
+        val dosed = dosedNow
         val dosing = order.filter { recipe.grams(it) > 0.001f }
         var idx = 0
         for (node in dosing) {
@@ -178,6 +185,7 @@ class BatchRunner(
             }
             val got = weight() - w0
             modStage(i) { it.copy(done = got.coerceAtLeast(0f)) }
+            dosed[node] = got.coerceAtLeast(0f)
             if (got >= target - 0.15f) break
             if (got > stock(node) + 0.5f) throw BatchError("Закончился компонент: ${componentName(node)}")
             val remaining = target - got
