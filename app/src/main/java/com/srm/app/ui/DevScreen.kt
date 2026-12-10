@@ -42,7 +42,7 @@ fun DevScreen(vm: AppViewModel) {
 
         GlassCard {
             Text("О разработчике", color = SrmColors.Muted, fontSize = 13.sp)
-            Text("Alijon", color = SrmColors.Text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+            Text("TELEMETRY SYSTEMS", color = SrmColors.Text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
             Text("SRM · смеситель керамических красок", color = SrmColors.Muted, fontSize = 13.sp)
             TextButton(onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(repoUrl))) }) {
                 Text("github.com/$GITHUB_REPO", color = SrmColors.Accent, fontSize = 14.sp)
