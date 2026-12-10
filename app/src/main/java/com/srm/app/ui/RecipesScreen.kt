@@ -129,9 +129,14 @@ private fun NewRecipeDialog(onDismiss: () -> Unit, onCreate: (String, Float, Flo
     var a by remember { mutableStateOf("") }
     var b by remember { mutableStateOf("") }
     var c by remember { mutableStateOf("") }
+    var base by remember { mutableStateOf("") }
     fun num(s: String) = s.replace(',', '.').toFloatOrNull() ?: 0f
-    val sum = num(a) + num(b) + num(c)
-    val valid = name.isNotBlank() && sum <= 100f && listOf(a, b, c).all { num(it) >= 0f }
+    val liquids = num(a) + num(b) + num(c)
+    // пустое поле основы = остаток до 100 г
+    val baseG = if (base.isBlank()) 100f - liquids else num(base)
+    val total = liquids + baseG
+    val valid = name.isNotBlank() && baseG >= 0f && kotlin.math.abs(total - 100f) < 0.05f &&
+        listOf(a, b, c).all { num(it) >= 0f }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Новый рецепт") },
@@ -142,7 +147,15 @@ private fun NewRecipeDialog(onDismiss: () -> Unit, onCreate: (String, Float, Flo
                 OutlinedTextField(a, { a = it }, label = { Text("Компонент A, г") }, singleLine = true, keyboardOptions = kb)
                 OutlinedTextField(b, { b = it }, label = { Text("Компонент B, г") }, singleLine = true, keyboardOptions = kb)
                 OutlinedTextField(c, { c = it }, label = { Text("Компонент C, г") }, singleLine = true, keyboardOptions = kb)
-                Text("Основа: ${fmtG((100f - sum).coerceAtLeast(0f))} (до 100 г)", color = SrmColors.Muted, fontSize = 13.sp)
+                OutlinedTextField(
+                    base, { base = it }, label = { Text("Основа (порошок), г") }, singleLine = true, keyboardOptions = kb,
+                    placeholder = { Text(fmt1((100f - liquids).coerceAtLeast(0f)), color = SrmColors.Muted) },
+                    supportingText = { Text("Пусто: основа добирается до 100 г", fontSize = 11.sp) },
+                )
+                Text(
+                    "Итого ${fmtG(total)} из 100 г" + if (valid || name.isBlank()) "" else ", нужно ровно 100",
+                    color = if (kotlin.math.abs(total - 100f) < 0.05f) SrmColors.Ok else SrmColors.Danger, fontSize = 13.sp,
+                )
             }
         },
         confirmButton = { TextButton(onClick = { onCreate(name.trim(), num(a), num(b), num(c)) }, enabled = valid) { Text("Создать") } },
