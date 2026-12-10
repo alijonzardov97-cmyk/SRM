@@ -17,6 +17,9 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.AlertDialog
@@ -51,6 +54,8 @@ fun RecipesScreen(vm: AppViewModel) {
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(Filter.ALL) }
     var creating by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Recipe?>(null) }
+    var deleting by remember { mutableStateOf<Recipe?>(null) }
 
     val shown = recipes.filter { it.name.contains(query, ignoreCase = true) || it.formula.contains(query, ignoreCase = true) }.let { l ->
         when (filter) {
@@ -82,7 +87,10 @@ fun RecipesScreen(vm: AppViewModel) {
             columns = GridCells.Fixed(2), modifier = Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(shown, key = { it.id }) { r -> RecipeTile(r, onOpen = { vm.select(r.id) }, onFav = { vm.toggleFavorite(r.id) }) }
+            items(shown, key = { it.id }) { r -> RecipeTile(
+                r, canDelete = recipes.size > 1, onOpen = { vm.select(r.id) }, onFav = { vm.toggleFavorite(r.id) },
+                onEdit = { editing = r }, onDelete = { deleting = r },
+            ) }
             item(key = "new") {
                 Column(
                     Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(18.dp))
@@ -95,11 +103,24 @@ fun RecipesScreen(vm: AppViewModel) {
             }
         }
     }
-    if (creating) NewRecipeDialog(onDismiss = { creating = false }) { n, a, b, c -> vm.addRecipe(n, a, b, c); creating = false }
+    if (creating) RecipeDialog(null, onDismiss = { creating = false }) { n, a, b, c -> vm.addRecipe(n, a, b, c); creating = false }
+    editing?.let { r ->
+        RecipeDialog(r, onDismiss = { editing = null }) { n, a, b, c -> vm.updateRecipe(r.id, n, a, b, c); editing = null }
+    }
+    deleting?.let { r ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Удалить рецепт?") },
+            text = { Text("«${r.name}» будет удалён без возможности восстановления.") },
+            confirmButton = { TextButton(onClick = { vm.deleteRecipe(r.id); deleting = null }) { Text("Удалить", color = SrmColors.Danger) } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Отмена") } },
+        )
+    }
 }
 
 @Composable
-private fun RecipeTile(r: Recipe, onOpen: () -> Unit, onFav: () -> Unit) {
+private fun RecipeTile(r: Recipe, canDelete: Boolean, onOpen: () -> Unit, onFav: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
     val comps = listOf(
         Color(0xFF5AA9FF) to r.a, Color(0xFF4FD1B5) to r.b, Color(0xFFFFA95C) to r.c, Color(0xFFE9E2D0) to r.base,
     )
@@ -109,6 +130,15 @@ private fun RecipeTile(r: Recipe, onOpen: () -> Unit, onFav: () -> Unit) {
             if (mol != null) Molecule(mol.sheet, 92.dp, Modifier.align(Alignment.Center))
             Text(chem(r.formula), color = Color.White.copy(alpha = 0.9f), fontSize = 11.sp, fontWeight = FontWeight.Bold,
                 letterSpacing = 0.3.sp, modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 7.dp))
+            Box(Modifier.align(Alignment.TopStart)) {
+                IconButton(onClick = { menu = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "Действия", tint = Color.White.copy(alpha = 0.85f))
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text("Изменить") }, onClick = { menu = false; onEdit() })
+                    if (canDelete) DropdownMenuItem(text = { Text("Удалить", color = SrmColors.Danger) }, onClick = { menu = false; onDelete() })
+                }
+            }
             IconButton(onClick = onFav, modifier = Modifier.align(Alignment.TopEnd)) {
                 Icon(if (r.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, contentDescription = "Избранное", tint = Color.White.copy(alpha = 0.85f))
             }
@@ -124,12 +154,12 @@ private fun RecipeTile(r: Recipe, onOpen: () -> Unit, onFav: () -> Unit) {
 }
 
 @Composable
-private fun NewRecipeDialog(onDismiss: () -> Unit, onCreate: (String, Float, Float, Float) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var a by remember { mutableStateOf("") }
-    var b by remember { mutableStateOf("") }
-    var c by remember { mutableStateOf("") }
-    var base by remember { mutableStateOf("") }
+private fun RecipeDialog(initial: Recipe?, onDismiss: () -> Unit, onCreate: (String, Float, Float, Float) -> Unit) {
+    var name by remember { mutableStateOf(initial?.name ?: "") }
+    var a by remember { mutableStateOf(initial?.let { fmt1(it.a) } ?: "") }
+    var b by remember { mutableStateOf(initial?.let { fmt1(it.b) } ?: "") }
+    var c by remember { mutableStateOf(initial?.let { fmt1(it.c) } ?: "") }
+    var base by remember { mutableStateOf(initial?.let { fmt1(it.base) } ?: "") }
     fun num(s: String) = s.replace(',', '.').toFloatOrNull() ?: 0f
     val liquids = num(a) + num(b) + num(c)
     // пустое поле основы = остаток до 100 г
@@ -139,7 +169,7 @@ private fun NewRecipeDialog(onDismiss: () -> Unit, onCreate: (String, Float, Flo
         listOf(a, b, c).all { num(it) >= 0f }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Новый рецепт") },
+        title = { Text(if (initial == null) "Новый рецепт" else "Изменить рецепт") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text("Название") }, singleLine = true)
@@ -158,7 +188,7 @@ private fun NewRecipeDialog(onDismiss: () -> Unit, onCreate: (String, Float, Flo
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onCreate(name.trim(), num(a), num(b), num(c)) }, enabled = valid) { Text("Создать") } },
+        confirmButton = { TextButton(onClick = { onCreate(name.trim(), num(a), num(b), num(c)) }, enabled = valid) { Text(if (initial == null) "Создать" else "Сохранить") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
     )
 }

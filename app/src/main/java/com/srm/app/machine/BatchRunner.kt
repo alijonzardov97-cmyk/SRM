@@ -11,7 +11,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -39,6 +42,8 @@ data class BatchUi(
 
 class BatchError(msg: String) : Exception(msg)
 
+enum class BatchEvent { START, DONE, ALARM }
+
 /**
  * Автомат партии: основа → A → B → C → перемешивание. Дозирование по весам с замедлением у цели.
  * Скорость подачи при 100 % берётся из калибровки (г/с).
@@ -53,6 +58,9 @@ class BatchRunner(
     private val ble = machine.ble
     private val _ui = MutableStateFlow(BatchUi())
     val ui: StateFlow<BatchUi> = _ui.asStateFlow()
+
+    private val _events = MutableSharedFlow<BatchEvent>(extraBufferCapacity = 8)
+    val events: SharedFlow<BatchEvent> = _events.asSharedFlow()
 
     private var job: Job? = null
     @Volatile private var paused = false
@@ -72,6 +80,7 @@ class BatchRunner(
             StageUi(componentName(it), colors.getValue(it), recipe.grams(it), 0f, StageStatus.PENDING)
         } + StageUi("Перемешивание", Color(0xFFFF6BD6), settings().mixSeconds.toFloat(), 0f, StageStatus.PENDING, true)
         _ui.value = BatchUi(recipe.name, active = true, stages = stages)
+        _events.tryEmit(BatchEvent.START)
         job = scope.launch {
             try {
                 execute(recipe)
@@ -79,6 +88,7 @@ class BatchRunner(
                 throw e
             } catch (e: BatchError) {
                 _ui.update { it.copy(active = false, error = e.message) }
+                _events.tryEmit(BatchEvent.ALARM)
             } finally {
                 machine.stopAll()
             }
@@ -112,6 +122,7 @@ class BatchRunner(
 
     private fun ensureLink() {
         if (ble.link.value != LinkState.READY) throw BatchError("Связь потеряна. Плата остановила узлы")
+        if (ble.state.value.error) throw BatchError("Плата сообщает об ошибке")
     }
 
     private fun modStage(i: Int, f: (StageUi) -> StageUi) =
@@ -134,6 +145,7 @@ class BatchRunner(
         mix(idx, settings().mixSeconds)
         modStage(idx) { it.copy(status = StageStatus.DONE, done = settings().mixSeconds.toFloat()) }
         _ui.update { it.copy(active = false, finished = true) }
+        _events.tryEmit(BatchEvent.DONE)
         onFinished(recipe, dosed)
     }
 

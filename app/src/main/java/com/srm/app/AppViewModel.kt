@@ -11,6 +11,7 @@ import com.srm.app.data.Recipe
 import com.srm.app.data.Store
 import com.srm.app.data.Settings
 import com.srm.app.data.defaultRate
+import com.srm.app.machine.BatchEvent
 import com.srm.app.machine.BatchRunner
 import com.srm.app.machine.Calibrator
 import com.srm.app.machine.Machine
@@ -64,6 +65,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.saveCalib(node, e)
     }
 
+    private val sounds = Sounds(viewModelScope)
+
+    init {
+        viewModelScope.launch {
+            runner.events.collect { e ->
+                if (!_settings.value.sound) return@collect
+                when (e) {
+                    BatchEvent.START -> sounds.start()
+                    BatchEvent.DONE -> sounds.done()
+                    BatchEvent.ALARM -> sounds.alarm()
+                }
+            }
+        }
+    }
+
     val selected: Recipe get() = _recipes.value.firstOrNull { it.id == _selectedId.value } ?: _recipes.value.first()
 
     fun go(s: Screen) { _screen.value = s }
@@ -85,6 +101,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun addRecipe(name: String, a: Float, b: Float, c: Float) = mutateRecipes { list ->
         list + Recipe("r${System.currentTimeMillis()}", name, "", 0xFF8793FF, a, b, c)
+    }
+
+    fun updateRecipe(id: String, name: String, a: Float, b: Float, c: Float) = mutateRecipes { list ->
+        list.map { if (it.id == id) it.copy(name = name, a = a, b = b, c = c) else it }
     }
 
     fun deleteRecipe(id: String) = mutateRecipes { list ->

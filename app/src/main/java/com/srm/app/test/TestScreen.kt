@@ -1,6 +1,6 @@
 package com.srm.app.test
 
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
@@ -162,12 +162,7 @@ private fun Skeleton(
     Box(
         Modifier.width(358.dp).height(340.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.04f)),
     ) {
-        Crossfade(targetState = skeletonOf(sel), animationSpec = tween(400), label = "skeleton") { res ->
-            Image(
-                painterResource(res), contentDescription = "Скелет установки",
-                modifier = Modifier.offset(128.dp, 0.dp).size(236.dp, 340.dp), contentScale = ContentScale.FillBounds,
-            )
-        }
+        SkeletonLayers(skeletonOf(sel))
 
         // мешалка отдельным слоем: едет между OPT2 (низ) и OPT1 (верх)
         val showMixer = sel == T.LIFT || sel == T.MIX
@@ -178,7 +173,7 @@ private fun Skeleton(
         )
         Image(
             painterResource(R.drawable.sk_mixer), contentDescription = "Мешалка",
-            modifier = Modifier.offset(248.dp + (if (spin) wob.dp else 0.dp), 133.dp + shift).size(66.dp, 148.dp).alpha(mixAlpha),
+            modifier = Modifier.offset(232.dp + (if (spin) wob.dp else 0.dp), 133.dp + shift).size(66.dp, 148.dp).alpha(mixAlpha),
             contentScale = ContentScale.FillBounds,
         )
 
@@ -203,4 +198,24 @@ private fun Skeleton(
             )
         }
     }
+}
+
+/** Новая картинка проявляется поверх старой, старая остаётся непрозрачной: скелет не мигает при смене узла. */
+@Composable
+private fun SkeletonLayers(target: Int) {
+    var bottom by remember { mutableStateOf(target) }
+    var top by remember { mutableStateOf(target) }
+    val a = remember { Animatable(1f) }
+    androidx.compose.runtime.LaunchedEffect(target) {
+        if (target != top) {
+            bottom = top
+            top = target
+            a.snapTo(0f)
+            a.animateTo(1f, tween(300))
+            bottom = top
+        }
+    }
+    val m = Modifier.offset(112.dp, 0.dp).size(236.dp, 340.dp)
+    Image(painterResource(bottom), contentDescription = "Скелет установки", modifier = m, contentScale = ContentScale.FillBounds)
+    Image(painterResource(top), contentDescription = null, modifier = m.alpha(a.value), contentScale = ContentScale.FillBounds)
 }
