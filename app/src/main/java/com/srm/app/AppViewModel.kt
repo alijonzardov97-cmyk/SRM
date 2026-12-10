@@ -1,0 +1,117 @@
+package com.srm.app
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.srm.app.ble.BleClient
+import com.srm.app.ble.Node
+import com.srm.app.ble.SrmProtocol
+import com.srm.app.data.CalibEntry
+import com.srm.app.data.Recipe
+import com.srm.app.data.Store
+import com.srm.app.data.capacityOf
+import com.srm.app.data.defaultRate
+import com.srm.app.machine.BatchRunner
+import com.srm.app.machine.Calibrator
+import com.srm.app.machine.Machine
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+enum class Screen { Home, Recipes, Batch, Dosing, Calib, Test }
+
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+    private val store = Store(app)
+
+    val ble = BleClient(app)
+    val machine = Machine(viewModelScope, ble)
+
+    private val _screen = MutableStateFlow(Screen.Home)
+    val screen: StateFlow<Screen> = _screen.asStateFlow()
+
+    private val _recipes = MutableStateFlow(store.loadRecipes())
+    val recipes: StateFlow<List<Recipe>> = _recipes.asStateFlow()
+
+    private val _selectedId = MutableStateFlow(_recipes.value.first().id)
+    val selectedId: StateFlow<String> = _selectedId.asStateFlow()
+
+    private val _calib = MutableStateFlow(store.loadCalib())
+    val calib: StateFlow<Map<Node, CalibEntry>> = _calib.asStateFlow()
+
+    private val _inventory = MutableStateFlow(store.loadInventory())
+    val inventory: StateFlow<Map<Node, Float>> = _inventory.asStateFlow()
+
+    val runner = BatchRunner(
+        scope = viewModelScope, machine = machine,
+        rateOf = { _calib.value[it]?.gramsPerSec ?: defaultRate(it) },
+        onFinished = ::batchFinished,
+    )
+
+    val calibrator = Calibrator(viewModelScope, machine) { node, e ->
+        _calib.update { it + (node to e) }
+        store.saveCalib(node, e)
+    }
+
+    val selected: Recipe get() = _recipes.value.firstOrNull { it.id == _selectedId.value } ?: _recipes.value.first()
+
+    fun go(s: Screen) { _screen.value = s }
+
+    /** Назад: из Дозирования нельзя во время партии, остальные подэкраны возвращают на главную. */
+    fun back(): Boolean {
+        if (_screen.value == Screen.Home) return false
+        if (_screen.value == Screen.Dosing && runner.ui.value.active) return true
+        _screen.value = if (_screen.value == Screen.Dosing) Screen.Batch else Screen.Home
+        return true
+    }
+
+    fun select(id: String) {
+        _selectedId.value = id
+        _screen.value = Screen.Batch
+    }
+
+    fun toggleFavorite(id: String) = mutateRecipes { list -> list.map { if (it.id == id) it.copy(favorite = !it.favorite) else it } }
+
+    fun addRecipe(name: String, a: Float, b: Float, c: Float) = mutateRecipes { list ->
+        list + Recipe("r${System.currentTimeMillis()}", name, "", 0xFF8793FF, a, b, c)
+    }
+
+    fun deleteRecipe(id: String) = mutateRecipes { list ->
+        if (list.size > 1) list.filterNot { it.id == id } else list
+    }.also { if (_selectedId.value == id) _selectedId.value = _recipes.value.first().id }
+
+    private fun mutateRecipes(f: (List<Recipe>) -> List<Recipe>) {
+        _recipes.update(f)
+        store.saveRecipes(_recipes.value)
+    }
+
+    fun startBatch() {
+        runner.start(selected)
+        _screen.value = Screen.Dosing
+    }
+
+    private fun batchFinished(recipe: Recipe, dosed: Map<Node, Float>) {
+        mutateRecipes { list -> list.map { if (it.id == recipe.id) it.copy(lastUsed = System.currentTimeMillis()) else it } }
+        _inventory.update { inv -> inv.mapValues { (n, v) -> (v - (dosed[n] ?: 0f)).coerceAtLeast(0f) } }
+        store.saveInventory(_inventory.value)
+    }
+
+    fun refill(node: Node) {
+        _inventory.update { it + (node to capacityOf(node)) }
+        store.saveInventory(_inventory.value)
+    }
+
+    fun tareScale() { ble.send(SrmProtocol.command(SrmProtocol.CMD_TARE)) }
+    fun zeroVacuum() { ble.send(SrmProtocol.command(SrmProtocol.CMD_ZERO_VACUUM)) }
+    fun calibrateScale(grams: Int) { ble.send(SrmProtocol.command(SrmProtocol.CMD_CAL_SCALE, 0, grams)) }
+
+    fun emergencyStop() {
+        runner.stop()
+        machine.stopAll()
+    }
+
+    override fun onCleared() {
+        machine.stopAll()
+        ble.disconnect()
+    }
+}

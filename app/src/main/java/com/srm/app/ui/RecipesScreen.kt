@@ -1,0 +1,149 @@
+package com.srm.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.KeyboardOptions
+import com.srm.app.AppViewModel
+import com.srm.app.data.Recipe
+
+private enum class Filter(val label: String) { ALL("Все"), FAV("Избранные"), RECENT("Недавние") }
+
+@Composable
+fun RecipesScreen(vm: AppViewModel) {
+    val recipes by vm.recipes.collectAsState()
+    var query by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf(Filter.ALL) }
+    var creating by remember { mutableStateOf(false) }
+
+    val shown = recipes.filter { it.name.contains(query, ignoreCase = true) || it.formula.contains(query, ignoreCase = true) }.let { l ->
+        when (filter) {
+            Filter.ALL -> l
+            Filter.FAV -> l.filter { it.favorite }
+            Filter.RECENT -> l.filter { it.lastUsed > 0 }.sortedByDescending { it.lastUsed }.take(6)
+        }
+    }
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ScreenTitle("Рецепты")
+        OutlinedTextField(
+            value = query, onValueChange = { query = it }, singleLine = true,
+            placeholder = { Text("Поиск рецепта", color = SrmColors.Muted) },
+            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Filter.entries.forEach { f ->
+                val on = f == filter
+                Box(
+                    Modifier.height(36.dp).clip(RoundedCornerShape(999.dp))
+                        .background(if (on) SrmColors.Accent else SrmColors.Text.copy(alpha = 0.09f))
+                        .clickable { filter = f }.padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(f.label, color = if (on) SrmColors.Ink else SrmColors.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+            }
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2), modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(shown, key = { it.id }) { r -> RecipeTile(r, onOpen = { vm.select(r.id) }, onFav = { vm.toggleFavorite(r.id) }) }
+            item(key = "new") {
+                Column(
+                    Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(18.dp))
+                        .background(SrmColors.Text.copy(alpha = 0.04f)).clickable { creating = true },
+                    verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = null, tint = SrmColors.Muted)
+                    Text("Новый рецепт", color = SrmColors.Muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+    if (creating) NewRecipeDialog(onDismiss = { creating = false }) { n, a, b, c -> vm.addRecipe(n, a, b, c); creating = false }
+}
+
+@Composable
+private fun RecipeTile(r: Recipe, onOpen: () -> Unit, onFav: () -> Unit) {
+    val comps = listOf(
+        Color(0xFF5AA9FF) to r.a, Color(0xFF4FD1B5) to r.b, Color(0xFFFFA95C) to r.c, Color(0xFFE9E2D0) to r.base,
+    )
+    Column(Modifier.clip(RoundedCornerShape(18.dp)).background(SrmColors.Card).clickable(onClick = onOpen)) {
+        Box(Modifier.fillMaxWidth().height(104.dp).background(Color(r.colorHex))) {
+            Text(chem(r.formula), color = Color.White.copy(alpha = 0.92f), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.align(Alignment.Center))
+            IconButton(onClick = onFav, modifier = Modifier.align(Alignment.TopEnd)) {
+                Icon(if (r.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, contentDescription = "Избранное", tint = Color.White)
+            }
+        }
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(r.name, color = SrmColors.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(SrmColors.Text.copy(alpha = 0.12f))) {
+                comps.filter { it.second > 0f }.forEach { (c, v) -> Box(Modifier.weight(v).fillMaxHeight().background(c)) }
+            }
+            Text("100 г · ${r.componentCount} комп.", color = SrmColors.Muted, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun NewRecipeDialog(onDismiss: () -> Unit, onCreate: (String, Float, Float, Float) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var a by remember { mutableStateOf("") }
+    var b by remember { mutableStateOf("") }
+    var c by remember { mutableStateOf("") }
+    fun num(s: String) = s.replace(',', '.').toFloatOrNull() ?: 0f
+    val sum = num(a) + num(b) + num(c)
+    val valid = name.isNotBlank() && sum <= 100f && listOf(a, b, c).all { num(it) >= 0f }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Новый рецепт") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(name, { name = it }, label = { Text("Название") }, singleLine = true)
+                val kb = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                OutlinedTextField(a, { a = it }, label = { Text("Компонент A, г") }, singleLine = true, keyboardOptions = kb)
+                OutlinedTextField(b, { b = it }, label = { Text("Компонент B, г") }, singleLine = true, keyboardOptions = kb)
+                OutlinedTextField(c, { c = it }, label = { Text("Компонент C, г") }, singleLine = true, keyboardOptions = kb)
+                Text("Основа: ${fmtG((100f - sum).coerceAtLeast(0f))} (до 100 г)", color = SrmColors.Muted, fontSize = 13.sp)
+            }
+        },
+        confirmButton = { TextButton(onClick = { onCreate(name.trim(), num(a), num(b), num(c)) }, enabled = valid) { Text("Создать") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+    )
+}

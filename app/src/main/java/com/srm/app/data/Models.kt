@@ -1,0 +1,56 @@
+package com.srm.app.data
+
+import com.srm.app.ble.Node
+
+/** Готовый продукт всегда ровно 100 г: основа = 100 − A − B − C. */
+data class Recipe(
+    val id: String,
+    val name: String,
+    val formula: String,
+    val colorHex: Long,
+    val a: Float,
+    val b: Float,
+    val c: Float,
+    val favorite: Boolean = false,
+    val lastUsed: Long = 0L,
+    val mixSec: Int = 180,
+) {
+    val base: Float get() = 100f - a - b - c
+    val componentCount: Int get() = listOf(a, b, c, base).count { it > 0.001f }
+
+    fun grams(node: Node): Float = when (node) {
+        Node.PUMP_A -> a
+        Node.PUMP_B -> b
+        Node.PUMP_C -> c
+        Node.AUGER -> base
+        else -> 0f
+    }
+
+    companion object {
+        fun defaults() = listOf(
+            Recipe("v1", "Вариант 1", "C8H10N4O2", 0xFFC1633F, 4f, 18f, 28f),
+            Recipe("v2", "Вариант 2", "C6H6", 0xFF2E7F9C, 30f, 6f, 2f),
+            Recipe("v3", "Вариант 3", "C6H5OH", 0xFF9CAF88, 8f, 3f, 12f),
+            Recipe("v4", "Вариант 4", "C6H5NH2", 0xFFA794C9, 8f, 14f, 0f),
+            Recipe("v5", "Вариант 5", "C6H5CH3", 0xFFD9A441, 0f, 6f, 36f),
+        )
+    }
+}
+
+data class CalibEntry(val gramsPerSec: Float, val at: Long)
+
+/** Узлы, которым нужна калибровка подачи (г/с при 100 %). */
+val CALIBRATED_NODES = listOf(Node.PUMP_A, Node.PUMP_B, Node.PUMP_C, Node.AUGER)
+
+/** Ёмкость ёмкостей в граммах: уровня в железе нет, остаток считает приложение. Значения по умолчанию, поменять под свои баки. */
+fun capacityOf(node: Node): Float = if (node == Node.AUGER) 1500f else 500f
+
+fun defaultRate(node: Node): Float = if (node == Node.AUGER) 2.0f else 0.8f
+
+fun componentName(node: Node): String = when (node) {
+    Node.PUMP_A -> "Компонент A"
+    Node.PUMP_B -> "Компонент B"
+    Node.PUMP_C -> "Компонент C"
+    Node.AUGER -> "Основа (порошок)"
+    else -> node.name
+}
