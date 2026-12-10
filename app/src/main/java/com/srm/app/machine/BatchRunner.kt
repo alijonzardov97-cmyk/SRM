@@ -1,0 +1,217 @@
+package com.srm.app.machine
+
+import androidx.compose.ui.graphics.Color
+import com.srm.app.ble.LinkState
+import com.srm.app.ble.Node
+import com.srm.app.ble.SrmProtocol
+import com.srm.app.data.Recipe
+import com.srm.app.data.componentName
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+enum class StageStatus { PENDING, ACTIVE, DONE }
+
+data class StageUi(
+    val title: String,
+    val color: Color,
+    val target: Float,      // граммы; для перемешивания — секунды
+    val done: Float,        // отдозировано; для перемешивания — прошло секунд
+    val status: StageStatus,
+    val isMix: Boolean = false,
+)
+
+data class BatchUi(
+    val recipeName: String = "",
+    val active: Boolean = false,
+    val paused: Boolean = false,
+    val finished: Boolean = false,
+    val error: String? = null,
+    val stages: List<StageUi> = emptyList(),
+)
+
+class BatchError(msg: String) : Exception(msg)
+
+/**
+ * Автомат партии: основа → A → B → C → перемешивание. Дозирование по весам с замедлением у цели.
+ * Скорость подачи при 100 % берётся из калибровки (г/с).
+ */
+class BatchRunner(
+    private val scope: CoroutineScope,
+    private val machine: Machine,
+    private val rateOf: (Node) -> Float,
+    private val onFinished: (Recipe, Map<Node, Float>) -> Unit,
+) {
+    private val ble = machine.ble
+    private val _ui = MutableStateFlow(BatchUi())
+    val ui: StateFlow<BatchUi> = _ui.asStateFlow()
+
+    private var job: Job? = null
+    @Volatile private var paused = false
+
+    private val order = listOf(Node.AUGER, Node.PUMP_A, Node.PUMP_B, Node.PUMP_C)
+    private val colors = mapOf(
+        Node.AUGER to Color(0xFFE9E2D0), Node.PUMP_A to Color(0xFF5AA9FF),
+        Node.PUMP_B to Color(0xFF4FD1B5), Node.PUMP_C to Color(0xFFFFA95C),
+    )
+
+    val isActive: Boolean get() = job?.isActive == true
+
+    fun start(recipe: Recipe) {
+        if (isActive) return
+        paused = false
+        val stages = order.filter { recipe.grams(it) > 0.001f }.map {
+            StageUi(componentName(it), colors.getValue(it), recipe.grams(it), 0f, StageStatus.PENDING)
+        } + StageUi("Перемешивание", Color(0xFFFF6BD6), recipe.mixSec.toFloat(), 0f, StageStatus.PENDING, true)
+        _ui.value = BatchUi(recipe.name, active = true, stages = stages)
+        job = scope.launch {
+            try {
+                execute(recipe)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: BatchError) {
+                _ui.update { it.copy(active = false, error = e.message) }
+            } finally {
+                machine.stopAll()
+            }
+        }
+    }
+
+    fun pause() {
+        paused = true
+        machine.stopAll()
+        _ui.update { it.copy(paused = true) }
+    }
+
+    fun resume() {
+        paused = false
+        _ui.update { it.copy(paused = false) }
+    }
+
+    fun stop() {
+        job?.cancel()
+        machine.stopAll()
+        paused = false
+        _ui.update { it.copy(active = false, paused = false, error = "Остановлено") }
+    }
+
+    fun reset() {
+        if (!isActive) _ui.value = BatchUi()
+    }
+
+    private fun weight() = ble.state.value.weightG
+    private fun now() = System.currentTimeMillis()
+
+    private fun ensureLink() {
+        if (ble.link.value != LinkState.READY) throw BatchError("Связь потеряна. Плата остановила узлы")
+    }
+
+    private fun modStage(i: Int, f: (StageUi) -> StageUi) =
+        _ui.update { u -> u.copy(stages = u.stages.mapIndexed { k, s -> if (k == i) f(s) else s }) }
+
+    private suspend fun execute(recipe: Recipe) {
+        ensureLink()
+        ble.send(SrmProtocol.command(SrmProtocol.CMD_TARE))
+        delay(1500)
+        val dosed = mutableMapOf<Node, Float>()
+        val dosing = order.filter { recipe.grams(it) > 0.001f }
+        var idx = 0
+        for (node in dosing) {
+            modStage(idx) { it.copy(status = StageStatus.ACTIVE) }
+            dose(idx, node, recipe.grams(node), dosed)
+            modStage(idx) { it.copy(status = StageStatus.DONE) }
+            idx++
+        }
+        modStage(idx) { it.copy(status = StageStatus.ACTIVE) }
+        mix(idx, recipe.mixSec)
+        modStage(idx) { it.copy(status = StageStatus.DONE, done = recipe.mixSec.toFloat()) }
+        _ui.update { it.copy(active = false, finished = true) }
+        onFinished(recipe, dosed)
+    }
+
+    private suspend fun dose(i: Int, node: Node, target: Float, dosed: MutableMap<Node, Float>) {
+        val w0 = weight()
+        val rate = rateOf(node).coerceAtLeast(0.05f)
+        val t0 = now()
+        var lastProgressAt = t0
+        var lastGot = 0f
+        var issued = 0
+        while (true) {
+            ensureLink()
+            if (paused) {
+                machine.stopAll()
+                while (paused) delay(100)
+                issued = 0
+                lastProgressAt = now()
+            }
+            val got = weight() - w0
+            modStage(i) { it.copy(done = got.coerceAtLeast(0f)) }
+            if (got >= target - 0.15f) break
+            val remaining = target - got
+            val speed = if (remaining < rate * 1.2f + 0.4f) 35 else 100
+            if (speed != issued) {
+                machine.run(node, speed)
+                issued = speed
+            }
+            if (got > lastGot + 0.05f) {
+                lastGot = got
+                lastProgressAt = now()
+            }
+            if (now() - lastProgressAt > 6000) throw BatchError("Нет подачи: ${componentName(node)}")
+            if (now() - t0 > (target / rate * 4000f).toLong() + 20000L) throw BatchError("Превышено время дозирования")
+            delay(100)
+        }
+        machine.stop(node)
+        delay(1000) // дать стечь
+        val final = weight() - w0
+        modStage(i) { it.copy(done = final.coerceAtLeast(0f)) }
+        dosed[node] = final
+    }
+
+    private suspend fun liftTo(dir: Int) {
+        fun reached() = if (dir < 0) ble.state.value.opt2Bottom else ble.state.value.opt1Top
+        if (reached()) return
+        var issued = false
+        val t0 = now()
+        while (!reached()) {
+            ensureLink()
+            if (paused) {
+                machine.stopAll()
+                while (paused) delay(100)
+                issued = false
+            }
+            if (!issued) {
+                machine.run(Node.LIFT, dir * 100)
+                issued = true
+            }
+            if (now() - t0 > 25000L) throw BatchError("Мешалка не дошла до концевика")
+            delay(50)
+        }
+        machine.stop(Node.LIFT)
+    }
+
+    private suspend fun mix(i: Int, seconds: Int) {
+        liftTo(-1)
+        machine.run(Node.MIXER, 80)
+        var elapsedMs = 0L
+        while (elapsedMs < seconds * 1000L) {
+            ensureLink()
+            if (paused) {
+                machine.stopAll()
+                while (paused) delay(100)
+                machine.run(Node.MIXER, 80)
+            }
+            delay(200)
+            elapsedMs += 200
+            modStage(i) { it.copy(done = elapsedMs / 1000f) }
+        }
+        machine.stop(Node.MIXER)
+        liftTo(+1)
+    }
+}

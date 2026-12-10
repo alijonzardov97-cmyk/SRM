@@ -51,11 +51,12 @@ private val NODES = listOf(
 )
 
 @Composable
-fun TestScreen(vm: TestViewModel, onConnect: () -> Unit) {
+fun TestScreen(vm: com.srm.app.AppViewModel, onConnect: () -> Unit) {
+    val m = vm.machine
     val link by vm.ble.link.collectAsState()
     val state by vm.ble.state.collectAsState()
-    val active by vm.active.collectAsState()
-    val speed by vm.speed.collectAsState()
+    val active by m.active.collectAsState()
+    val speed by m.speed.collectAsState()
     val name by vm.ble.deviceName.collectAsState()
     val ready = link == LinkState.READY
 
@@ -105,14 +106,14 @@ fun TestScreen(vm: TestViewModel, onConnect: () -> Unit) {
                     enabled = ready,
                     value = active[n.node],
                     speed = speed[n.node] ?: 60,
-                    onSpeed = { vm.setSpeed(n.node, it) },
-                    onToggle = { dir -> vm.toggle(n.node, dir) },
+                    onSpeed = { m.setSpeed(n.node, it) },
+                    onToggle = { dir -> m.toggle(n.node, dir) },
                 )
             }
         }
 
         Button(
-            onClick = { vm.stopAll() },
+            onClick = { vm.emergencyStop() },
             modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp).height(56.dp),
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(SrmColors.Danger, Color.White),
