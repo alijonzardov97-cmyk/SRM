@@ -57,6 +57,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         scope = viewModelScope, machine = machine,
         rateOf = { _calib.value[it]?.gramsPerSec ?: defaultRate(it) },
         settings = { _settings.value },
+        stock = { _inventory.value[it] ?: Float.MAX_VALUE },
         onFinished = ::batchFinished,
     )
 
