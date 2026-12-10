@@ -93,7 +93,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         runner.reset()
     }
 
+    private val keepAlive = kotlinx.coroutines.flow.combine(runner.ui, service.ui) { b, sv -> b.active || sv.active }
+
     init {
+        viewModelScope.launch {
+            var on = false
+            keepAlive.collect { want ->
+                if (want == on) return@collect
+                on = want
+                val ctx = getApplication<Application>()
+                val i = android.content.Intent(ctx, KeepAliveService::class.java)
+                try {
+                    if (want) androidx.core.content.ContextCompat.startForegroundService(ctx, i) else ctx.stopService(i)
+                } catch (_: Exception) {
+                }
+            }
+        }
         viewModelScope.launch {
             runner.events.collect { e ->
                 when (e) {
