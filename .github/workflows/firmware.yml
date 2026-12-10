@@ -11,19 +11,22 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        core: ['3.1.3', '2.0.17']
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: pip install platformio
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Core and libraries
+        run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@${{ matrix.core }}
+          arduino-cli lib install "NimBLE-Arduino@1.4.3"
       - name: Compile
-        working-directory: firmware
-        run: pio run
+        run: arduino-cli compile --fqbn esp32:esp32:esp32 --output-dir out firmware/SRM
       - uses: actions/upload-artifact@v4
         with:
-          name: srm-firmware
-          path: |
-            firmware/.pio/build/esp32dev/firmware.bin
-            firmware/.pio/build/esp32dev/bootloader.bin
-            firmware/.pio/build/esp32dev/partitions.bin
+          name: srm-firmware-core-${{ matrix.core }}
+          path: out/*.bin
