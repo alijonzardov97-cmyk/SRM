@@ -65,6 +65,7 @@ data class Settings(
     val mixSpeed: Int = 80,
     val slowPercent: Int = 35,
     val stallSeconds: Int = 6,
+    val sound: Boolean = true,
 ) {
     fun capacity(node: Node): Float = when (node) {
         Node.PUMP_A -> capA
