@@ -53,6 +53,7 @@ class BatchRunner(
     private val machine: Machine,
     private val rateOf: (Node) -> Float,
     private val settings: () -> Settings,
+    private val stock: (Node) -> Float,
     private val onFinished: (Recipe, Map<Node, Float>) -> Unit,
 ) {
     private val ble = machine.ble
@@ -76,6 +77,16 @@ class BatchRunner(
     fun start(recipe: Recipe) {
         if (isActive) return
         paused = false
+        // проверка остатка в ёмкостях до запуска
+        val short = order.firstOrNull { recipe.grams(it) > 0.001f && recipe.grams(it) > stock(it) + 0.05f }
+        if (short != null) {
+            _ui.value = BatchUi(
+                recipe.name, active = false,
+                error = "Не хватает: ${componentName(short)}. Нужно ${"%.1f".format(recipe.grams(short))} г, в ёмкости ${"%.1f".format(stock(short))} г",
+            )
+            _events.tryEmit(BatchEvent.ALARM)
+            return
+        }
         val stages = order.filter { recipe.grams(it) > 0.001f }.map {
             StageUi(componentName(it), colors.getValue(it), recipe.grams(it), 0f, StageStatus.PENDING)
         } + StageUi("Перемешивание", Color(0xFFFF6BD6), settings().mixSeconds.toFloat(), 0f, StageStatus.PENDING, true)
@@ -167,6 +178,7 @@ class BatchRunner(
             val got = weight() - w0
             modStage(i) { it.copy(done = got.coerceAtLeast(0f)) }
             if (got >= target - 0.15f) break
+            if (got > stock(node) + 0.5f) throw BatchError("Закончился компонент: ${componentName(node)}")
             val remaining = target - got
             val speed = if (remaining < rate * 1.2f + 0.4f) settings().slowPercent else 100
             if (speed != issued) {
