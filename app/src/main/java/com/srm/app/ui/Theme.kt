@@ -4,6 +4,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.Typography
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.material3.ProvideTextStyle
+import com.srm.app.R
 
 /** Палитра из макета «SRM». */
 object SrmColors {
@@ -27,6 +35,28 @@ object SrmColors {
     val Valve = Accent
 }
 
+val Inter = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+    Font(R.font.inter_bold, FontWeight.Bold),
+    Font(R.font.inter_extrabold, FontWeight.ExtraBold),
+)
+
+private fun interTypography(): Typography {
+    val b = Typography()
+    return Typography(
+        displayLarge = b.displayLarge.copy(fontFamily = Inter), displayMedium = b.displayMedium.copy(fontFamily = Inter),
+        displaySmall = b.displaySmall.copy(fontFamily = Inter), headlineLarge = b.headlineLarge.copy(fontFamily = Inter),
+        headlineMedium = b.headlineMedium.copy(fontFamily = Inter), headlineSmall = b.headlineSmall.copy(fontFamily = Inter),
+        titleLarge = b.titleLarge.copy(fontFamily = Inter), titleMedium = b.titleMedium.copy(fontFamily = Inter),
+        titleSmall = b.titleSmall.copy(fontFamily = Inter), bodyLarge = b.bodyLarge.copy(fontFamily = Inter),
+        bodyMedium = b.bodyMedium.copy(fontFamily = Inter), bodySmall = b.bodySmall.copy(fontFamily = Inter),
+        labelLarge = b.labelLarge.copy(fontFamily = Inter), labelMedium = b.labelMedium.copy(fontFamily = Inter),
+        labelSmall = b.labelSmall.copy(fontFamily = Inter),
+    )
+}
+
 @Composable
 fun SrmTheme(content: @Composable () -> Unit) {
     MaterialTheme(
@@ -39,6 +69,8 @@ fun SrmTheme(content: @Composable () -> Unit) {
             onSurface = SrmColors.Text,
             error = SrmColors.Danger,
         ),
-        content = content,
-    )
+        typography = interTypography(),
+    ) {
+        ProvideTextStyle(TextStyle(fontFamily = Inter), content)
+    }
 }

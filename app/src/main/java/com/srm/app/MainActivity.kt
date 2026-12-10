@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
                             Screen.Batch -> BatchScreen(vm)
                             Screen.Dosing -> DosingScreen(vm)
                             Screen.Calib -> CalibScreen(vm)
-                            Screen.Test -> TestScreen(vm, connect)
+                            Screen.Test -> TestScreen(vm)
                             Screen.Dev -> DevScreen(vm)
                         }
                     }

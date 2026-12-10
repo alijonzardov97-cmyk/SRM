@@ -1,12 +1,14 @@
 package com.srm.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -48,7 +50,9 @@ fun chem(formula: String): String = buildString {
 @Composable
 fun GlassCard(modifier: Modifier = Modifier, padding: Dp = 14.dp, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(SrmColors.Card).padding(padding),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+            .background(Color.White.copy(alpha = 0.07f))
+            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp)).padding(padding),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         content = content,
     )
@@ -60,14 +64,14 @@ fun PrimaryButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
         onClick = onClick, enabled = enabled,
         modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.buttonColors(SrmColors.Accent, SrmColors.Ink),
-    ) { Text(text, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold) }
+    ) { Text(text, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
 }
 
 @Composable
 fun ScreenTitle(title: String, subtitle: String? = null, trailing: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = SrmColors.Text, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+            Text(title, color = SrmColors.Text, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
             if (subtitle != null) Text(subtitle, color = SrmColors.Muted, fontSize = 14.sp)
         }
         trailing()
@@ -95,18 +99,26 @@ private val TABS = listOf(
 
 @Composable
 fun SrmBottomBar(current: Screen, batchActive: Boolean, onNav: (Screen) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(SrmColors.Card).padding(vertical = 6.dp)) {
-        TABS.forEach { t ->
-            val selected = current == t.screen || (t.screen == Screen.Batch && current == Screen.Dosing)
-            val color = if (selected) SrmColors.Accent else SrmColors.Muted
-            Column(
-                Modifier.weight(1f).clickable {
-                    onNav(if (t.screen == Screen.Batch && batchActive) Screen.Dosing else t.screen)
-                }.padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Icon(t.icon, contentDescription = t.label, tint = color)
-                Text(t.label, color = color, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+    Column(Modifier.fillMaxWidth().background(Color(0xFF1B212C))) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
+        Row(Modifier.fillMaxWidth().height(72.dp)) {
+            TABS.forEach { t ->
+                val selected = current == t.screen || (t.screen == Screen.Batch && current == Screen.Dosing)
+                val color = if (selected) SrmColors.Accent else SrmColors.Muted
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().clickable {
+                        onNav(if (t.screen == Screen.Batch && batchActive) Screen.Dosing else t.screen)
+                    },
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                ) {
+                    Box(
+                        Modifier.clip(RoundedCornerShape(14.dp))
+                            .background(if (selected) SrmColors.Accent.copy(alpha = 0.18f) else Color.Transparent)
+                            .padding(horizontal = 18.dp, vertical = 4.dp),
+                    ) { Icon(t.icon, contentDescription = t.label, tint = color) }
+                    Text(t.label, color = color, fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        modifier = Modifier.padding(top = 3.dp))
+                }
             }
         }
     }

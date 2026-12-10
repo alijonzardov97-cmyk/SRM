@@ -14,6 +14,7 @@ import com.srm.app.data.defaultRate
 import com.srm.app.machine.BatchRunner
 import com.srm.app.machine.Calibrator
 import com.srm.app.machine.Machine
+import com.srm.app.machine.NodeTester
 import com.srm.app.update.UpdateState
 import com.srm.app.update.Updater
 import kotlinx.coroutines.launch
@@ -29,6 +30,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val ble = BleClient(app)
     val machine = Machine(viewModelScope, ble)
+    val tester = NodeTester(viewModelScope, machine)
 
     private val _screen = MutableStateFlow(Screen.Home)
     val screen: StateFlow<Screen> = _screen.asStateFlow()
@@ -126,7 +128,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun calibrateScale(grams: Int) { ble.send(SrmProtocol.command(SrmProtocol.CMD_CAL_SCALE, 0, grams)) }
 
     fun emergencyStop() {
-        runner.stop()
+        tester.cancel()
+        if (runner.isActive) runner.stop()
         machine.stopAll()
     }
 

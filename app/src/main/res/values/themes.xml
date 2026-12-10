@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="srm_bg">#2B3240</color>
+    <color name="srm_bar">#1B212C</color>
+    <style name="Theme.Srm" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/srm_bg</item>
+        <item name="android:statusBarColor">@color/srm_bg</item>
+        <item name="android:navigationBarColor">@color/srm_bar</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

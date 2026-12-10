@@ -105,10 +105,12 @@ private fun RecipeTile(r: Recipe, onOpen: () -> Unit, onFav: () -> Unit) {
     )
     Column(Modifier.clip(RoundedCornerShape(18.dp)).background(SrmColors.Card).clickable(onClick = onOpen)) {
         Box(Modifier.fillMaxWidth().height(104.dp).background(Color(r.colorHex))) {
-            Text(chem(r.formula), color = Color.White.copy(alpha = 0.92f), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.align(Alignment.Center))
+            val mol = moleculeOf(r.formula)
+            if (mol != null) Molecule(mol.sheet, 92.dp, Modifier.align(Alignment.Center))
+            Text(chem(r.formula), color = Color.White.copy(alpha = 0.9f), fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                letterSpacing = 0.3.sp, modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 7.dp))
             IconButton(onClick = onFav, modifier = Modifier.align(Alignment.TopEnd)) {
-                Icon(if (r.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, contentDescription = "Избранное", tint = Color.White)
+                Icon(if (r.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, contentDescription = "Избранное", tint = Color.White.copy(alpha = 0.85f))
             }
         }
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

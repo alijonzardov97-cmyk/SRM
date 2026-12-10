@@ -16,7 +16,7 @@
         android:allowBackup="false"
         android:label="SRM"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.Material.NoActionBar">
+        android:theme="@style/Theme.Srm">
         <activity
             android:name=".MainActivity"
             android:exported="true">
