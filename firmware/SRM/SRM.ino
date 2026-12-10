@@ -3,6 +3,7 @@
 #include <Wire.h>
 #include <Preferences.h>
 #include <NimBLEDevice.h>
+#include <esp_mac.h>
 #include "pins.h"
 
 static const char* SERVICE_UUID = "6e5a0001-5352-4d00-a000-000000000001";
