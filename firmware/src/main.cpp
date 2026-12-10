@@ -1,0 +1,383 @@
+// SRM: прошивка ESP32. Протокол: docs/PROTOCOL.md (версия 1).
+#include <Arduino.h>
+#include <Wire.h>
+#include <Preferences.h>
+#include <NimBLEDevice.h>
+#include "pins.h"
+
+static const char* SERVICE_UUID = "6e5a0001-5352-4d00-a000-000000000001";
+static const char* CMD_UUID     = "6e5a0002-5352-4d00-a000-000000000001";
+static const char* STATE_UUID   = "6e5a0003-5352-4d00-a000-000000000001";
+
+enum Cmd : uint8_t { CMD_SET = 1, CMD_STOP = 2, CMD_STOP_ALL = 3, CMD_PING = 4, CMD_TARE = 5, CMD_ZERO_VAC = 6, CMD_CAL_SCALE = 7 };
+enum Node : uint8_t { N_PUMP_A = 1, N_PUMP_B, N_PUMP_C, N_AUGER, N_LIFT, N_MIXER, N_VIBRO, N_LED, N_VALVE };
+
+constexpr uint32_t WATCHDOG_MS = 1500;
+constexpr uint32_t STATE_PERIOD_MS = 200;
+constexpr uint32_t LIFT_MAX_MS = 30000;     // страховка: подъём не дольше этого без концевика
+
+// ---------- PCA9685 ----------
+static bool pcaOk = false;
+
+static bool pcaWrite(uint8_t reg, const uint8_t* d, size_t n) {
+    Wire.beginTransmission(PCA_ADDR);
+    Wire.write(reg);
+    for (size_t i = 0; i < n; i++) Wire.write(d[i]);
+    return Wire.endTransmission() == 0;
+}
+static bool pcaWrite1(uint8_t reg, uint8_t v) { return pcaWrite(reg, &v, 1); }
+
+static void pcaChannel(uint8_t ch, uint16_t duty /*0..4095, 4096 = полностью включён*/) {
+    uint8_t b[4];
+    if (duty == 0) { b[0] = 0; b[1] = 0; b[2] = 0; b[3] = 0x10; }          // full off
+    else if (duty >= 4096) { b[0] = 0; b[1] = 0x10; b[2] = 0; b[3] = 0; }  // full on
+    else { b[0] = 0; b[1] = 0; b[2] = duty & 0xFF; b[3] = duty >> 8; }
+    pcaOk = pcaWrite(0x06 + 4 * ch, b, 4) && pcaOk;
+}
+static void pcaAllOff() {
+    for (int i = 0; i < 16; i++) pcaChannel(i, 0);
+}
+static bool pcaInit() {
+    pcaOk = true;
+    pcaOk = pcaWrite1(0x00, 0x10) && pcaOk;           // MODE1: sleep, чтобы менять PRE_SCALE
+    uint8_t pre = (uint8_t)(25000000.0f / (4096.0f * PCA_FREQ_HZ) - 1.0f + 0.5f);
+    pcaOk = pcaWrite1(0xFE, pre) && pcaOk;
+    pcaOk = pcaWrite1(0x01, 0x04) && pcaOk;           // MODE2: totem pole
+    pcaOk = pcaWrite1(0x00, 0x20) && pcaOk;           // MODE1: проснуться, auto-increment
+    delay(2);
+    pcaAllOff();
+    return pcaOk;
+}
+
+// Мотор на DRV8837: value −100..100 %
+static void motor(const MotorCh& m, int value) {
+    int v = constrain(value, -100, 100);
+    uint16_t duty = (uint16_t)((abs(v) * 4096L) / 100);
+    if (v > 0) { pcaChannel(m.in2, 0); pcaChannel(m.in1, duty); }
+    else if (v < 0) { pcaChannel(m.in1, 0); pcaChannel(m.in2, duty); }
+    else { pcaChannel(m.in1, 0); pcaChannel(m.in2, 0); }
+}
+
+// ---------- LEDC ----------
+constexpr int LEDC_MIX = 0, LEDC_VIB = 1, LEDC_BLUE = 2;
+static void ledcSetup8(int ch, int pin, uint32_t hz) {
+    ledcSetup(ch, hz, 10);
+    ledcAttachPin(pin, ch);
+    ledcWrite(ch, 0);
+}
+static void ledcPercent(int ch, int percent) {
+    ledcWrite(ch, (uint32_t)(constrain(percent, 0, 100) * 1023L / 100));
+}
+
+// ---------- HX711 ----------
+static Preferences prefs;
+static int32_t hxTare = 0;
+static float hxCounts = DEFAULT_COUNTS_PER_GRAM;
+static volatile int32_t hxRaw = 0;
+static uint32_t hxLastOk = 0;
+static portMUX_TYPE hxMux = portMUX_INITIALIZER_UNLOCKED;
+static float weightG = 0.0f;
+static bool hxEverOk = false;
+
+static bool hxReady() { return digitalRead(PIN_HX_DT) == LOW; }
+
+static bool hxRead(int32_t& out) {
+    if (!hxReady()) return false;
+    uint32_t v = 0;
+    portENTER_CRITICAL(&hxMux);
+    for (int i = 0; i < 24; i++) {
+        digitalWrite(PIN_HX_SCK, HIGH);
+        delayMicroseconds(1);
+        v = (v << 1) | (digitalRead(PIN_HX_DT) ? 1 : 0);
+        digitalWrite(PIN_HX_SCK, LOW);
+        delayMicroseconds(1);
+    }
+    digitalWrite(PIN_HX_SCK, HIGH);   // 25-й импульс: канал A, усиление 128
+    delayMicroseconds(1);
+    digitalWrite(PIN_HX_SCK, LOW);
+    portEXIT_CRITICAL(&hxMux);
+    if (v & 0x800000) v |= 0xFF000000;
+    out = (int32_t)v;
+    return true;
+}
+
+static void hxPoll() {
+    int32_t r;
+    if (hxRead(r)) {
+        hxRaw = r;
+        hxLastOk = millis();
+        hxEverOk = true;
+        float g = (r - hxTare) / hxCounts;
+        weightG = hxEverOk ? (weightG * 0.5f + g * 0.5f) : g;
+    }
+}
+
+// Среднее по n отсчётам (блокирует до ~n/10 с)
+static bool hxAverage(int n, int32_t& out) {
+    int64_t sum = 0; int got = 0;
+    uint32_t t0 = millis();
+    while (got < n && millis() - t0 < 3000) {
+        int32_t r;
+        if (hxRead(r)) { sum += r; got++; }
+        else delay(2);
+    }
+    if (got == 0) return false;
+    out = (int32_t)(sum / got);
+    return true;
+}
+
+// ---------- Давление ----------
+static float vacZeroMv = 0.0f;
+static float pressureMv() {
+    uint32_t s = 0;
+    for (int i = 0; i < 16; i++) s += analogReadMilliVolts(PIN_PRESSURE);
+    return s / 16.0f;
+}
+static float vacuumKpa = 0.0f;
+
+// ---------- Состояние выходов ----------
+static int speedOf[10] = {0};
+static bool valveOpen = false;
+static uint32_t liftStartMs = 0;
+static bool error = false;
+
+static bool optTop() { return digitalRead(PIN_OPT1) == OPT_TRIGGERED_LEVEL; }
+static bool optBottom() { return digitalRead(PIN_OPT2) == OPT_TRIGGERED_LEVEL; }
+
+static void setValve(bool open) {
+    valveOpen = open;
+    digitalWrite(PIN_VALVE, open ? VALVE_OPEN_LEVEL : !VALVE_OPEN_LEVEL);
+}
+
+static void stopNode(uint8_t n) {
+    speedOf[n] = 0;
+    switch (n) {
+        case N_PUMP_A: motor(CH_PUMP_A, 0); break;
+        case N_PUMP_B: motor(CH_PUMP_B, 0); break;
+        case N_PUMP_C: motor(CH_PUMP_C, 0); break;
+        case N_AUGER:  motor(CH_AUGER, 0); break;
+        case N_LIFT:   motor(CH_LIFT, 0); break;
+        case N_MIXER:  ledcPercent(LEDC_MIX, 0); break;
+        case N_VIBRO:  ledcPercent(LEDC_VIB, 0); digitalWrite(PIN_VIB_EN, LOW); break;
+        case N_LED:    ledcPercent(LEDC_BLUE, 0); break;
+        case N_VALVE:  setValve(false); break;
+    }
+}
+static void stopAll() {
+    for (uint8_t n = N_PUMP_A; n <= N_VALVE; n++) stopNode(n);
+    pcaAllOff();
+}
+
+static void setNode(uint8_t n, int v) {
+    switch (n) {
+        case N_PUMP_A: speedOf[n] = v; motor(CH_PUMP_A, v * DIR_PUMP_A); break;
+        case N_PUMP_B: speedOf[n] = v; motor(CH_PUMP_B, v * DIR_PUMP_B); break;
+        case N_PUMP_C: speedOf[n] = v; motor(CH_PUMP_C, v * DIR_PUMP_C); break;
+        case N_AUGER:  speedOf[n] = v; motor(CH_AUGER, v * DIR_AUGER); break;
+        case N_LIFT: {
+            int dir = v > 0 ? 1 : (v < 0 ? -1 : 0);
+            if ((dir > 0 && optTop()) || (dir < 0 && optBottom())) dir = 0;  // уже на концевике
+            if (dir != 0 && speedOf[n] == 0) liftStartMs = millis();
+            speedOf[n] = dir * 100;
+            motor(CH_LIFT, dir * 100 * DIR_LIFT);
+            break;
+        }
+        case N_MIXER:
+            speedOf[n] = constrain(v, 0, 100);
+            digitalWrite(PIN_MIX_DIR, MIX_DIR_LEVEL);
+            ledcPercent(LEDC_MIX, speedOf[n]);
+            break;
+        case N_VIBRO:
+            speedOf[n] = constrain(v, 0, 100);
+            digitalWrite(PIN_VIB_EN, speedOf[n] > 0 ? HIGH : LOW);
+            ledcPercent(LEDC_VIB, speedOf[n]);
+            break;
+        case N_LED:
+            speedOf[n] = constrain(v, 0, 100);
+            ledcPercent(LEDC_BLUE, speedOf[n]);
+            break;
+        case N_VALVE:
+            speedOf[n] = v ? 1 : 0;
+            setValve(v != 0);
+            break;
+    }
+}
+
+// ---------- BLE ----------
+struct Packet { uint8_t cmd, node; int16_t value; };
+static QueueHandle_t cmdQueue;
+static volatile bool connected = false;
+static volatile bool disconnectFlag = false;
+static NimBLECharacteristic* stateChar = nullptr;
+
+class ServerCb : public NimBLEServerCallbacks {
+    void onConnect(NimBLEServer*, ble_gap_conn_desc*) override { connected = true; }
+    void onDisconnect(NimBLEServer*) override {
+        connected = false;
+        disconnectFlag = true;
+        NimBLEDevice::startAdvertising();
+    }
+};
+class CmdCb : public NimBLECharacteristicCallbacks {
+    void onWrite(NimBLECharacteristic* c) override {
+        std::string v = c->getValue();
+        if (v.size() < 4) return;
+        Packet p;
+        p.cmd = (uint8_t)v[0];
+        p.node = (uint8_t)v[1];
+        p.value = (int16_t)((uint8_t)v[2] | ((uint8_t)v[3] << 8));
+        xQueueSend(cmdQueue, &p, 0);
+    }
+};
+
+static uint32_t lastCmdMs = 0;
+
+static void handle(const Packet& p) {
+    lastCmdMs = millis();
+    switch (p.cmd) {
+        case CMD_SET:
+            if (p.node >= N_PUMP_A && p.node <= N_VALVE) setNode(p.node, p.value);
+            break;
+        case CMD_STOP:
+            if (p.node >= N_PUMP_A && p.node <= N_VALVE) stopNode(p.node);
+            break;
+        case CMD_STOP_ALL: stopAll(); break;
+        case CMD_PING: break;
+        case CMD_TARE: {
+            int32_t r;
+            if (hxAverage(10, r)) { hxTare = r; prefs.putInt("tare", hxTare); weightG = 0; }
+            break;
+        }
+        case CMD_ZERO_VAC:
+            vacZeroMv = pressureMv();
+            prefs.putFloat("vzero", vacZeroMv);
+            break;
+        case CMD_CAL_SCALE: {
+            int32_t r;
+            if (p.value > 0 && hxAverage(10, r)) {
+                float c = (float)(r - hxTare) / (float)p.value;
+                if (fabsf(c) > 1.0f) {
+                    hxCounts = c;
+                    prefs.putFloat("cnt", hxCounts);
+                    weightG = (float)p.value;
+                }
+            }
+            break;
+        }
+    }
+}
+
+static void sendState() {
+    if (!connected || !stateChar) return;
+    uint8_t b[12] = {0};
+    b[0] = 1;
+    b[1] = (optTop() ? 1 : 0) | (optBottom() ? 2 : 0) | (valveOpen ? 4 : 0) | (error ? 8 : 0);
+    int16_t vac = (int16_t)lroundf(vacuumKpa * 10.0f);
+    b[2] = vac & 0xFF; b[3] = (vac >> 8) & 0xFF;
+    int32_t w = (int32_t)lroundf(weightG * 10.0f);
+    b[4] = w & 0xFF; b[5] = (w >> 8) & 0xFF; b[6] = (w >> 16) & 0xFF; b[7] = (w >> 24) & 0xFF;
+    // b[8..9] напряжение питания: делителя на плате нет, остаётся 0
+    stateChar->setValue(b, sizeof(b));
+    stateChar->notify();
+}
+
+static void bleStart() {
+    uint8_t mac[6];
+    esp_read_mac(mac, ESP_MAC_BT);
+    char name[16];
+    snprintf(name, sizeof(name), "SRM-%02X%02X", mac[4], mac[5]);
+    NimBLEDevice::init(name);
+    NimBLEDevice::setMTU(64);
+    NimBLEServer* server = NimBLEDevice::createServer();
+    server->setCallbacks(new ServerCb());
+    NimBLEService* svc = server->createService(SERVICE_UUID);
+    NimBLECharacteristic* cmd = svc->createCharacteristic(CMD_UUID, NIMBLE_PROPERTY::WRITE_NR | NIMBLE_PROPERTY::WRITE);
+    cmd->setCallbacks(new CmdCb());
+    stateChar = svc->createCharacteristic(STATE_UUID, NIMBLE_PROPERTY::NOTIFY | NIMBLE_PROPERTY::READ);
+    svc->start();
+    NimBLEAdvertising* adv = NimBLEDevice::getAdvertising();
+    adv->addServiceUUID(SERVICE_UUID);   // приложение ищет плату по UUID сервиса
+    adv->setScanResponse(true);
+    adv->start();
+    Serial.printf("BLE: %s\n", name);
+}
+
+// ---------- setup / loop ----------
+void setup() {
+    // Первым делом всё безопасно: клапан закрыт, выходы выключены
+    pinMode(PIN_VALVE, OUTPUT);
+    digitalWrite(PIN_VALVE, !VALVE_OPEN_LEVEL);
+    pinMode(PIN_VIB_EN, OUTPUT); digitalWrite(PIN_VIB_EN, LOW);
+    pinMode(PIN_MIX_DIR, OUTPUT); digitalWrite(PIN_MIX_DIR, MIX_DIR_LEVEL);
+    pinMode(PIN_LED_RED, OUTPUT); digitalWrite(PIN_LED_RED, LOW);
+    pinMode(PIN_OPT1, OPT_PULLUP ? INPUT_PULLUP : INPUT);
+    pinMode(PIN_OPT2, OPT_PULLUP ? INPUT_PULLUP : INPUT);
+    pinMode(PIN_HX_SCK, OUTPUT); digitalWrite(PIN_HX_SCK, LOW);
+    pinMode(PIN_HX_DT, INPUT);
+    ledcSetup8(LEDC_MIX, PIN_MIX_PWM, MIX_PWM_HZ);
+    ledcSetup8(LEDC_VIB, PIN_VIB_PWM, VIB_PWM_HZ);
+    ledcSetup8(LEDC_BLUE, PIN_LED_BLUE, 1000);
+
+    Serial.begin(115200);
+    analogSetPinAttenuation(PIN_PRESSURE, ADC_11db);
+
+    Wire.begin(PIN_SDA, PIN_SCL, 400000);
+    pcaInit();
+    stopAll();
+
+    prefs.begin("srm", false);
+    hxTare = prefs.getInt("tare", 0);
+    hxCounts = prefs.getFloat("cnt", DEFAULT_COUNTS_PER_GRAM);
+    vacZeroMv = prefs.getFloat("vzero", 0.0f);
+    if (vacZeroMv == 0.0f) vacZeroMv = pressureMv();   // пока не задан ноль: текущее давление считается атмосферным
+
+    cmdQueue = xQueueCreate(16, sizeof(Packet));
+    bleStart();
+    lastCmdMs = millis();
+}
+
+static uint32_t lastState = 0;
+static uint32_t lastVac = 0;
+static uint32_t bootMs = millis();
+
+void loop() {
+    // 1. команды из BLE
+    Packet p;
+    while (xQueueReceive(cmdQueue, &p, 0) == pdTRUE) handle(p);
+
+    // 2. разрыв связи: сразу всё стоп и клапан закрыт (клапан закрывается и при STOP_ALL по протоколу)
+    if (disconnectFlag) {
+        disconnectFlag = false;
+        stopAll();
+    }
+
+    // 3. сторожевой таймер: нет команд 1500 мс
+    bool anyActive = false;
+    for (uint8_t n = N_PUMP_A; n <= N_VALVE; n++) if (speedOf[n] != 0) anyActive = true;
+    if (anyActive && millis() - lastCmdMs > WATCHDOG_MS) stopAll();
+
+    // 4. концевики и страховка подъёма (независимо от приложения)
+    if (speedOf[N_LIFT] > 0 && optTop()) stopNode(N_LIFT);
+    if (speedOf[N_LIFT] < 0 && optBottom()) stopNode(N_LIFT);
+    if (speedOf[N_LIFT] != 0 && millis() - liftStartMs > LIFT_MAX_MS) { stopNode(N_LIFT); error = true; }
+
+    // 5. весы и давление
+    hxPoll();
+    if (millis() - lastVac > 100) {
+        lastVac = millis();
+        vacuumKpa = (pressureMv() - vacZeroMv) * PRESSURE_KPA_PER_MV;
+    }
+
+    // 6. ошибки: плата PCA9685 не отвечает или весы молчат дольше 2 с после старта
+    bool scaleDead = millis() - bootMs > 3000 && (millis() - hxLastOk > 2000);
+    error = !pcaOk || scaleDead || (error && speedOf[N_LIFT] != 0);
+    digitalWrite(PIN_LED_RED, error ? HIGH : LOW);
+    if (!pcaOk) { Wire.begin(PIN_SDA, PIN_SCL, 400000); if (pcaInit()) pcaOk = true; }
+
+    // 7. состояние в приложение
+    if (millis() - lastState >= STATE_PERIOD_MS) {
+        lastState = millis();
+        sendState();
+    }
+    delay(2);
+}
