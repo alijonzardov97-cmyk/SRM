@@ -155,6 +155,7 @@ class BatchRunner(
         modStage(idx) { it.copy(status = StageStatus.ACTIVE) }
         mix(idx, settings().mixSeconds)
         modStage(idx) { it.copy(status = StageStatus.DONE, done = settings().mixSeconds.toFloat()) }
+        vent()
         _ui.update { it.copy(active = false, finished = true) }
         _events.tryEmit(BatchEvent.DONE)
         onFinished(recipe, dosed)
@@ -200,6 +201,18 @@ class BatchRunner(
         dosed[node] = final
     }
 
+    /** Сброс вакуума: клапан впускает воздух под купол, чтобы его можно было снять. */
+    private suspend fun vent() {
+        machine.run(Node.VALVE, 1)
+        var ms = 0L
+        while (ms < VENT_MS) {
+            ensureLink()
+            delay(200)
+            ms += 200
+        }
+        machine.stop(Node.VALVE)
+    }
+
     private suspend fun liftTo(dir: Int) {
         fun reached() = if (dir < 0) ble.state.value.opt2Bottom else ble.state.value.opt1Top
         if (reached()) return
@@ -239,5 +252,9 @@ class BatchRunner(
         }
         machine.stop(Node.MIXER)
         liftTo(+1)
+    }
+
+    private companion object {
+        const val VENT_MS = 5000L
     }
 }
