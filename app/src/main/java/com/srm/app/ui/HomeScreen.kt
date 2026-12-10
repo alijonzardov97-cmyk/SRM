@@ -61,6 +61,7 @@ fun HomeScreen(vm: AppViewModel, onConnect: () -> Unit) {
     val inv by vm.inventory.collectAsState()
     val settings by vm.settings.collectAsState()
     val ready = link == LinkState.READY
+    val demo by vm.ble.demo.collectAsState()
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Box(Modifier.fillMaxWidth().height(400.dp)) {
@@ -91,7 +92,7 @@ fun HomeScreen(vm: AppViewModel, onConnect: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Box(Modifier.size(8.dp).clip(CircleShape).background(GREEN))
-                        Text("Подключено", color = GREEN, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (demo) "Демо-режим" else "Подключено", color = GREEN, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 } else {
                     TextButton(onClick = onConnect) {
