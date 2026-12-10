@@ -67,8 +67,34 @@ class Sounds(private val scope: CoroutineScope) {
         }
     }
 
-    /** Начало приготовления: два восходящих тона. */
-    fun start() = play(listOf(bell(523.0, 380), silence(20), bell(659.0, 600)), AudioAttributes.USAGE_MEDIA)
+    /** Мягкая нота с вибрато: плавное нарастание и затухание. */
+    private fun pad(freq: Double, ms: Int): FloatArray {
+        val n = sampleRate * ms / 1000
+        val attack = (sampleRate * 0.1).toInt().coerceAtMost(n / 2)
+        return FloatArray(n) { i ->
+            val env = minOf(i / attack.toDouble(), 1.0) * kotlin.math.exp(-2.2 * i / n)
+            val ph = 2 * PI * freq * i / sampleRate + 1.5 * sin(2 * PI * 5 * i / sampleRate)
+            ((sin(ph) + 0.12 * sin(2 * ph)) * env * 0.35).toFloat()
+        }
+    }
+
+    /** Начало приготовления: два низких тона с плавным нарастанием, вибрато и эхом. */
+    fun start() {
+        val a = pad(196.0, 400)
+        val b = pad(293.7, 900)
+        val offB = sampleRate * 300 / 1000
+        val delay = sampleRate * 260 / 1000
+        val mixed = FloatArray(offB + b.size + delay * 2)
+        for (rep in 0..2) {
+            val g = Math.pow(0.3, rep.toDouble()).toFloat()
+            val o = delay * rep
+            for (k in a.indices) mixed[o + k] += a[k] * g
+            for (k in b.indices) mixed[o + offB + k] += b[k] * g
+        }
+        val peak = mixed.maxOf { kotlin.math.abs(it) }.coerceAtLeast(0.001f)
+        val pcm = ShortArray(mixed.size) { (mixed[it] / peak * 0.8f * Short.MAX_VALUE).toInt().toShort() }
+        play(listOf(pcm), AudioAttributes.USAGE_MEDIA)
+    }
 
     /** Конец приготовления: три тона вверх и длинный. */
     fun done() = play(
