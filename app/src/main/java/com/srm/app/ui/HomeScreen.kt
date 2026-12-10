@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -137,6 +138,9 @@ fun HomeScreen(vm: AppViewModel, onConnect: () -> Unit) {
                 }
             }
             PrimaryButton("Новая партия") { vm.go(Screen.Batch) }
+            OutlinedButton(onClick = { vm.go(Screen.Service) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Промывка и очистка", color = SrmColors.Text, fontWeight = FontWeight.SemiBold)
+            }
             TextButton(onClick = { vm.go(Screen.Dev) }, modifier = Modifier.fillMaxWidth()) {
                 Text("Разработчик и обновления", color = SrmColors.Muted, fontSize = 13.sp)
             }
