@@ -1,0 +1,59 @@
+package com.srm.app.ble
+
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.UUID
+
+/** Протокол описан в docs/PROTOCOL.md (версия 1). */
+object SrmProtocol {
+    val SERVICE: UUID = UUID.fromString("6e5a0001-5352-4d00-a000-000000000001")
+    val CHAR_COMMAND: UUID = UUID.fromString("6e5a0002-5352-4d00-a000-000000000001")
+    val CHAR_STATE: UUID = UUID.fromString("6e5a0003-5352-4d00-a000-000000000001")
+    val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+
+    const val CMD_SET = 0x01
+    const val CMD_STOP = 0x02
+    const val CMD_STOP_ALL = 0x03
+    const val CMD_PING = 0x04
+
+    const val STATE_SIZE = 12
+
+    fun command(cmd: Int, node: Int = 0, value: Int = 0): ByteArray =
+        ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN)
+            .put(cmd.toByte()).put(node.toByte()).putShort(value.toShort()).array()
+
+    fun parseState(data: ByteArray): DeviceState? {
+        if (data.size < STATE_SIZE) return null
+        val b = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
+        val version = b.get().toInt() and 0xFF
+        if (version != 1) return null
+        val flags = b.get().toInt() and 0xFF
+        val vac = b.short.toInt()
+        val weight = b.int
+        val volt = b.short.toInt() and 0xFFFF
+        return DeviceState(
+            opt1Top = flags and 1 != 0,
+            opt2Bottom = flags and 2 != 0,
+            valveOpen = flags and 4 != 0,
+            error = flags and 8 != 0,
+            vacuumKpa = vac / 10f,
+            weightG = weight / 10f,
+            supplyV = volt / 100f,
+        )
+    }
+}
+
+data class DeviceState(
+    val opt1Top: Boolean = false,
+    val opt2Bottom: Boolean = false,
+    val valveOpen: Boolean = false,
+    val error: Boolean = false,
+    val vacuumKpa: Float = 0f,
+    val weightG: Float = 0f,
+    val supplyV: Float = 0f,
+)
+
+/** Узлы машины, id совпадают с таблицей в протоколе. */
+enum class Node(val id: Int) {
+    PUMP_A(1), PUMP_B(2), PUMP_C(3), AUGER(4), LIFT(5), MIXER(6), VIBRO(7), LED(8), VALVE(9)
+}
