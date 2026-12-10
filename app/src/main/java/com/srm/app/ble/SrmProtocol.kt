@@ -15,6 +15,9 @@ object SrmProtocol {
     const val CMD_STOP = 0x02
     const val CMD_STOP_ALL = 0x03
     const val CMD_PING = 0x04
+    const val CMD_TARE = 0x05          // обнулить весы
+    const val CMD_ZERO_VACUUM = 0x06   // принять текущее давление за 0 кПа
+    const val CMD_CAL_SCALE = 0x07     // value = масса эталона в граммах на весах
 
     const val STATE_SIZE = 12
 
