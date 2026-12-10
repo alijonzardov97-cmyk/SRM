@@ -23,6 +23,16 @@ import com.srm.app.ui.DevScreen
 import com.srm.app.update.UpdateState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,7 +75,23 @@ class MainActivity : ComponentActivity() {
 
                 BackHandler(enabled = screen != Screen.Home) { vm.back() }
 
+                val alarm by vm.alarm.collectAsState()
                 Column(Modifier.fillMaxSize().background(SrmColors.Bg).statusBarsPadding()) {
+                    if (alarm) {
+                        Row(
+                            Modifier.fillMaxWidth().background(SrmColors.Danger).padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("АВАРИЯ", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                                Text(batch.error ?: "Партия прервана", color = Color.White, fontSize = 13.sp)
+                            }
+                            Button(
+                                onClick = { vm.resetAlarm() },
+                                colors = ButtonDefaults.buttonColors(Color.White, SrmColors.Danger),
+                            ) { Text("Сбросить тревогу", fontWeight = FontWeight.Bold) }
+                        }
+                    }
                     Column(Modifier.weight(1f)) {
                         when (screen) {
                             Screen.Home -> HomeScreen(vm, connect)
