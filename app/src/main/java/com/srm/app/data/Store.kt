@@ -59,13 +59,13 @@ class Store(ctx: Context) {
             capA = p.getFloat("set_capA", d.capA), capB = p.getFloat("set_capB", d.capB),
             capC = p.getFloat("set_capC", d.capC), capBase = p.getFloat("set_capBase", d.capBase),
             mixSeconds = p.getInt("set_mixSec", d.mixSeconds), mixSpeed = p.getInt("set_mixSpeed", d.mixSpeed),
-            slowPercent = p.getInt("set_slow", d.slowPercent), stallSeconds = p.getInt("set_stall", d.stallSeconds),
+            slowPercent = p.getInt("set_slow", d.slowPercent), stallSeconds = p.getInt("set_stall", d.stallSeconds), sound = p.getBoolean("set_sound", d.sound),
         )
     }
 
     fun saveSettings(s: Settings) {
         p.edit().putFloat("set_capA", s.capA).putFloat("set_capB", s.capB).putFloat("set_capC", s.capC)
             .putFloat("set_capBase", s.capBase).putInt("set_mixSec", s.mixSeconds).putInt("set_mixSpeed", s.mixSpeed)
-            .putInt("set_slow", s.slowPercent).putInt("set_stall", s.stallSeconds).apply()
+            .putInt("set_slow", s.slowPercent).putInt("set_stall", s.stallSeconds).putBoolean("set_sound", s.sound).apply()
     }
 }

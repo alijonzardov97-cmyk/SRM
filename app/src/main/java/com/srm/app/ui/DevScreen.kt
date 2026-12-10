@@ -97,6 +97,10 @@ fun DevScreen(vm: AppViewModel) {
 
         GlassCard {
             Text("Настройки калибровок и дозирования", color = SrmColors.Muted, fontSize = 13.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Звуки (старт, конец, авария)", color = SrmColors.Text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                androidx.compose.material3.Switch(checked = s.sound, onCheckedChange = { v -> vm.updateSettings { it.copy(sound = v) } })
+            }
             Stepper("Ёмкость A, г", s.capA.toInt(), 50, 50..5000) { v -> vm.updateSettings { it.copy(capA = v.toFloat()) } }
             Stepper("Ёмкость B, г", s.capB.toInt(), 50, 50..5000) { v -> vm.updateSettings { it.copy(capB = v.toFloat()) } }
             Stepper("Ёмкость C, г", s.capC.toInt(), 50, 50..5000) { v -> vm.updateSettings { it.copy(capC = v.toFloat()) } }
