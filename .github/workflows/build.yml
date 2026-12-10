@@ -6,9 +6,15 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -18,9 +24,41 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
-      - name: Build debug APK
-        run: gradle assembleDebug --stacktrace
+
+      - name: Decode signing key
+        id: key
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/srm.jks"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/srm.jks" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Секреты KEYSTORE_B64 и KEYSTORE_PASSWORD не заданы: релиз не создаётся, обновление из приложения работать не будет"
+          fi
+
+      - name: Build release APK (signed)
+        if: steps.key.outputs.signed == 'true'
+        run: gradle assembleRelease -PappVersionCode=${{ github.run_number }} -PappVersionName=0.1.${{ github.run_number }} --stacktrace
+
+      - name: Build debug APK (no signing key)
+        if: steps.key.outputs.signed != 'true'
+        run: gradle assembleDebug -PappVersionCode=${{ github.run_number }} -PappVersionName=0.1.${{ github.run_number }} --stacktrace
+
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/*/*.apk out/SRM.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: SRM-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: SRM-apk
+          path: out/SRM.apk
+
+      - name: Publish GitHub release
+        if: steps.key.outputs.signed == 'true' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v0.1.${{ github.run_number }}" out/SRM.apk \
+            --title "SRM 0.1.${{ github.run_number }}" \
+            --notes "$(git log -1 --pretty=%s)"
