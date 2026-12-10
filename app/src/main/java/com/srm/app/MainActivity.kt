@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
                             Screen.Calib -> CalibScreen(vm)
                             Screen.Test -> TestScreen(vm)
                             Screen.Dev -> DevScreen(vm)
+                            Screen.Service -> com.srm.app.ui.ServiceScreen(vm)
                         }
                     }
                     SrmBottomBar(screen, batch.active) { vm.go(it) }

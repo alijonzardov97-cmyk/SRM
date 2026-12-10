@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-enum class Screen { Home, Recipes, Batch, Dosing, Calib, Test, Dev }
+enum class Screen { Home, Recipes, Batch, Dosing, Calib, Test, Dev, Service }
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val store = Store(app)
@@ -32,6 +32,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val ble = BleClient(app)
     val machine = Machine(viewModelScope, ble)
     val tester = NodeTester(viewModelScope, machine)
+    val service = com.srm.app.machine.ServiceRunner(viewModelScope, machine)
 
     private val _screen = MutableStateFlow(Screen.Home)
     val screen: StateFlow<Screen> = _screen.asStateFlow()
@@ -150,6 +151,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun emergencyStop() {
         tester.cancel()
+        if (service.isActive) service.stop()
         if (runner.isActive) runner.stop()
         machine.stopAll()
     }
