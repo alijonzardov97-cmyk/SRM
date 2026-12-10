@@ -37,6 +37,10 @@ class BleClient(private val context: Context) {
     private val _deviceName = MutableStateFlow<String?>(null)
     val deviceName: StateFlow<String?> = _deviceName.asStateFlow()
 
+    private val _demo = MutableStateFlow(false)
+    val demo: StateFlow<Boolean> = _demo.asStateFlow()
+    private var demoDevice: DemoDevice? = null
+
     private var gatt: BluetoothGatt? = null
     private var cmdChar: BluetoothGattCharacteristic? = null
 
@@ -53,7 +57,26 @@ class BleClient(private val context: Context) {
         }
     }
 
+    fun startDemo() {
+        if (_demo.value) return
+        disconnect()
+        demoDevice = DemoDevice { _state.value = it }.also { it.start() }
+        _deviceName.value = "SRM-DEMO"
+        _demo.value = true
+        _link.value = LinkState.READY
+    }
+
+    fun stopDemo() {
+        demoDevice?.stop()
+        demoDevice = null
+        _demo.value = false
+        _state.value = DeviceState()
+        _deviceName.value = null
+        _link.value = LinkState.IDLE
+    }
+
     fun connectToFirst() {
+        if (_demo.value) return
         val scanner = adapter?.bluetoothLeScanner ?: return
         if (_link.value != LinkState.IDLE) return
         _link.value = LinkState.SCANNING
@@ -75,6 +98,7 @@ class BleClient(private val context: Context) {
     }
 
     fun disconnect() {
+        if (_demo.value) { stopDemo(); return }
         stopScan()
         runCatching { send(SrmProtocol.command(SrmProtocol.CMD_STOP_ALL)) }
         gatt?.close()
@@ -85,6 +109,7 @@ class BleClient(private val context: Context) {
 
     /** Возвращает false, если соединения нет или запись не принята стеком. */
     fun send(bytes: ByteArray): Boolean {
+        demoDevice?.let { it.handle(bytes); return true }
         val g = gatt ?: return false
         val c = cmdChar ?: return false
         if (_link.value != LinkState.READY) return false

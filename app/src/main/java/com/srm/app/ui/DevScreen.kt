@@ -34,6 +34,7 @@ fun DevScreen(vm: AppViewModel) {
     val s by vm.settings.collectAsState()
     val up by vm.updater.state.collectAsState()
     val st by vm.ble.state.collectAsState()
+    val demo by vm.ble.demo.collectAsState()
     val repoUrl = "https://github.com/$GITHUB_REPO"
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
@@ -49,6 +50,23 @@ fun DevScreen(vm: AppViewModel) {
             }
             Text("Версия приложения ${vm.updater.currentName} (сборка ${vm.updater.currentCode})", color = SrmColors.Text, fontSize = 13.sp)
             Text("Протокол платы: 1" + if (st.supplyV > 0f) " · питание ${fmt1(st.supplyV)} В" else "", color = SrmColors.Text, fontSize = 13.sp)
+        }
+
+        GlassCard {
+            Text("Демо-режим", color = SrmColors.Muted, fontSize = 13.sp)
+            Text(
+                if (demo) "Включён: виртуальная плата отвечает на команды" else "Проверка программы без прибора",
+                color = if (demo) SrmColors.Ok else SrmColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                "Виртуальная плата имитирует связь, весы, концевики подъёма и вакуум. Насосы 0,8 г/с, шнек 2 г/с, подъём мешалки 3 с. " +
+                    "Чтобы не ждать, уменьшите время перемешивания в настройках ниже.",
+                color = SrmColors.Muted, fontSize = 12.sp,
+            )
+            Button(
+                onClick = { if (demo) vm.ble.stopDemo() else vm.ble.startDemo() },
+                colors = ButtonDefaults.buttonColors(if (demo) SrmColors.Danger else SrmColors.Accent, if (demo) androidx.compose.ui.graphics.Color.White else SrmColors.Ink),
+            ) { Text(if (demo) "Выключить демо" else "Включить демо", fontWeight = FontWeight.Bold) }
         }
 
         GlassCard {
