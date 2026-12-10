@@ -50,13 +50,16 @@ fun BatchScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ScreenTitle("Новая партия")
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.width(120.dp).height(120.dp).clip(CircleShape).background(Color(r.colorHex)), contentAlignment = Alignment.Center) {
-                Text(chem(r.formula), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-            }
+        val mol = moleculeOf(r.formula)
+        Column(Modifier.fillMaxWidth().height(200.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            if (mol != null) Molecule(mol.sheet, 150.dp)
+            else Box(Modifier.width(126.dp).height(126.dp).clip(CircleShape).background(Color(r.colorHex)))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(r.name, color = SrmColors.Text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                TextButton(onClick = { vm.go(Screen.Recipes) }) { Text("Сменить", color = SrmColors.Accent, fontWeight = FontWeight.SemiBold) }
+                TextButton(onClick = { vm.go(Screen.Recipes) }) { Text("Сменить", color = SrmColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+            }
+            if (r.formula.isNotBlank()) {
+                Text(chem(r.formula) + (mol?.let { " · " + it.name } ?: ""), color = SrmColors.Muted, fontSize = 12.sp, letterSpacing = 0.3.sp)
             }
         }
         GlassCard {
