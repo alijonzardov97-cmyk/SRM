@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -99,7 +100,7 @@ private val TABS = listOf(
 
 @Composable
 fun SrmBottomBar(current: Screen, batchActive: Boolean, onNav: (Screen) -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Color(0xFF1B212C))) {
+    Column(Modifier.fillMaxWidth().background(Color(0xFF1B212C)).navigationBarsPadding()) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
         Row(Modifier.fillMaxWidth().height(72.dp)) {
             TABS.forEach { t ->
