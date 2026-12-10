@@ -60,13 +60,26 @@ static void motor(const MotorCh& m, int value) {
 
 // ---------- LEDC ----------
 constexpr int LEDC_MIX = 0, LEDC_VIB = 1, LEDC_BLUE = 2;
+// Совместимо с ядром ESP32 для Arduino 2.x и 3.x: в 3.x ШИМ адресуется по выводу, в 2.x по каналу
+static int ledcPins[3] = {0, 0, 0};
 static void ledcSetup8(int ch, int pin, uint32_t hz) {
+    ledcPins[ch] = pin;
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+    ledcAttach(pin, hz, 10);
+    ledcWrite(pin, 0);
+#else
     ledcSetup(ch, hz, 10);
     ledcAttachPin(pin, ch);
     ledcWrite(ch, 0);
+#endif
 }
 static void ledcPercent(int ch, int percent) {
-    ledcWrite(ch, (uint32_t)(constrain(percent, 0, 100) * 1023L / 100));
+    uint32_t duty = (uint32_t)(constrain(percent, 0, 100) * 1023L / 100);
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+    ledcWrite(ledcPins[ch], duty);
+#else
+    ledcWrite(ch, duty);
+#endif
 }
 
 // ---------- HX711 ----------
