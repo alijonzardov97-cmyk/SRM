@@ -28,7 +28,6 @@ import com.srm.app.AppViewModel
 import com.srm.app.Screen
 import com.srm.app.ble.LinkState
 import com.srm.app.data.CALIBRATED_NODES
-import com.srm.app.data.capacityOf
 import com.srm.app.data.componentName
 
 @Composable
@@ -36,6 +35,7 @@ fun HomeScreen(vm: AppViewModel, onConnect: () -> Unit) {
     val link by vm.ble.link.collectAsState()
     val st by vm.ble.state.collectAsState()
     val inv by vm.inventory.collectAsState()
+    val settings by vm.settings.collectAsState()
     val ready = link == LinkState.READY
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
@@ -64,7 +64,7 @@ fun HomeScreen(vm: AppViewModel, onConnect: () -> Unit) {
         GlassCard {
             Text("Уровни", color = SrmColors.Muted, fontSize = 13.sp)
             CALIBRATED_NODES.forEach { n ->
-                val frac = ((inv[n] ?: 0f) / capacityOf(n)).coerceIn(0f, 1f)
+                val frac = ((inv[n] ?: 0f) / settings.capacity(n)).coerceIn(0f, 1f)
                 Row(Modifier.height(44.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(componentName(n).substringBefore(" ("), color = SrmColors.Text, fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 10.dp).weight(1f))
@@ -79,6 +79,9 @@ fun HomeScreen(vm: AppViewModel, onConnect: () -> Unit) {
             Text("Остаток считается по выданным граммам, датчиков уровня нет.", color = SrmColors.Muted, fontSize = 11.sp)
         }
         PrimaryButton("Новая партия") { vm.go(Screen.Batch) }
+        TextButton(onClick = { vm.go(Screen.Dev) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Разработчик и обновления", color = SrmColors.Muted, fontSize = 13.sp)
+        }
     }
 }
 
