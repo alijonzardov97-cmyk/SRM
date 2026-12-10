@@ -49,6 +49,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerForActivityResult(ActivityResultContracts.RequestPermission()) { }.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
         setContent {
             SrmTheme {
                 val perms = if (Build.VERSION.SDK_INT >= 31)
@@ -111,8 +114,9 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        // ушли с экрана: все узлы стоп, партия прерывается
-        vm.emergencyStop()
+        // экран погас или приложение свернули: партия и обслуживание продолжаются (процесс держит KeepAliveService),
+        // а ручные включения узлов на экране проверки гасим
+        if (!vm.runner.isActive && !vm.service.isActive) vm.emergencyStop()
         super.onStop()
     }
 }
