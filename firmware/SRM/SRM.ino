@@ -12,6 +12,9 @@ static const char* STATE_UUID   = "6e5a0003-5352-4d00-a000-000000000001";
 enum Cmd : uint8_t { CMD_SET = 1, CMD_STOP = 2, CMD_STOP_ALL = 3, CMD_PING = 4, CMD_TARE = 5, CMD_ZERO_VAC = 6, CMD_CAL_SCALE = 7 };
 enum Node : uint8_t { N_PUMP_A = 1, N_PUMP_B, N_PUMP_C, N_AUGER, N_LIFT, N_MIXER, N_VIBRO, N_LED, N_VALVE };
 
+// объявлено выше всех функций: Arduino IDE сама вставляет прототипы перед первой функцией
+struct Packet { uint8_t cmd, node; int16_t value; };
+
 constexpr uint32_t WATCHDOG_MS = 1500;
 constexpr uint32_t STATE_PERIOD_MS = 200;
 constexpr uint32_t LIFT_MAX_MS = 30000;     // страховка: подъём не дольше этого без концевика
@@ -217,7 +220,6 @@ static void setNode(uint8_t n, int v) {
 }
 
 // ---------- BLE ----------
-struct Packet { uint8_t cmd, node; int16_t value; };
 static QueueHandle_t cmdQueue;
 static volatile bool connected = false;
 static volatile bool disconnectFlag = false;
