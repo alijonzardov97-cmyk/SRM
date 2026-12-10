@@ -27,6 +27,17 @@ class Sounds(private val scope: CoroutineScope) {
         }
     }
 
+    /** Мягкий «колокольчик»: плавное нарастание, затухание, без резких обертонов. */
+    private fun bell(freq: Double, ms: Int, volume: Double = 0.3): ShortArray {
+        val n = sampleRate * ms / 1000
+        val attack = (sampleRate * 0.04).toInt().coerceAtMost(n / 2)
+        return ShortArray(n) { i ->
+            val env = minOf(i / attack.toDouble(), 1.0) * kotlin.math.exp(-3.5 * i / n)
+            val x = sin(2 * PI * freq * i / sampleRate) + 0.15 * sin(2 * PI * freq * 2 * i / sampleRate)
+            (x * env * volume * Short.MAX_VALUE).toInt().toShort()
+        }
+    }
+
     private fun silence(ms: Int) = ShortArray(sampleRate * ms / 1000)
 
     private fun play(parts: List<ShortArray>, usage: Int) {
@@ -57,11 +68,11 @@ class Sounds(private val scope: CoroutineScope) {
     }
 
     /** Начало приготовления: два восходящих тона. */
-    fun start() = play(listOf(tone(660.0, 140), silence(30), tone(880.0, 220)), AudioAttributes.USAGE_MEDIA)
+    fun start() = play(listOf(bell(523.0, 380), silence(20), bell(659.0, 600)), AudioAttributes.USAGE_MEDIA)
 
     /** Конец приготовления: три тона вверх и длинный. */
     fun done() = play(
-        listOf(tone(784.0, 160), silence(40), tone(988.0, 160), silence(40), tone(1319.0, 160), silence(40), tone(1568.0, 450)),
+        listOf(bell(523.0, 350), silence(20), bell(659.0, 350), silence(20), bell(784.0, 350), silence(20), bell(1047.0, 900)),
         AudioAttributes.USAGE_MEDIA,
     )
 
