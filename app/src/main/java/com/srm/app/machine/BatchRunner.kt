@@ -5,6 +5,7 @@ import com.srm.app.ble.LinkState
 import com.srm.app.ble.Node
 import com.srm.app.ble.SrmProtocol
 import com.srm.app.data.Recipe
+import com.srm.app.data.Settings
 import com.srm.app.data.componentName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -46,6 +47,7 @@ class BatchRunner(
     private val scope: CoroutineScope,
     private val machine: Machine,
     private val rateOf: (Node) -> Float,
+    private val settings: () -> Settings,
     private val onFinished: (Recipe, Map<Node, Float>) -> Unit,
 ) {
     private val ble = machine.ble
@@ -68,7 +70,7 @@ class BatchRunner(
         paused = false
         val stages = order.filter { recipe.grams(it) > 0.001f }.map {
             StageUi(componentName(it), colors.getValue(it), recipe.grams(it), 0f, StageStatus.PENDING)
-        } + StageUi("Перемешивание", Color(0xFFFF6BD6), recipe.mixSec.toFloat(), 0f, StageStatus.PENDING, true)
+        } + StageUi("Перемешивание", Color(0xFFFF6BD6), settings().mixSeconds.toFloat(), 0f, StageStatus.PENDING, true)
         _ui.value = BatchUi(recipe.name, active = true, stages = stages)
         job = scope.launch {
             try {
@@ -129,8 +131,8 @@ class BatchRunner(
             idx++
         }
         modStage(idx) { it.copy(status = StageStatus.ACTIVE) }
-        mix(idx, recipe.mixSec)
-        modStage(idx) { it.copy(status = StageStatus.DONE, done = recipe.mixSec.toFloat()) }
+        mix(idx, settings().mixSeconds)
+        modStage(idx) { it.copy(status = StageStatus.DONE, done = settings().mixSeconds.toFloat()) }
         _ui.update { it.copy(active = false, finished = true) }
         onFinished(recipe, dosed)
     }
@@ -154,7 +156,7 @@ class BatchRunner(
             modStage(i) { it.copy(done = got.coerceAtLeast(0f)) }
             if (got >= target - 0.15f) break
             val remaining = target - got
-            val speed = if (remaining < rate * 1.2f + 0.4f) 35 else 100
+            val speed = if (remaining < rate * 1.2f + 0.4f) settings().slowPercent else 100
             if (speed != issued) {
                 machine.run(node, speed)
                 issued = speed
@@ -163,7 +165,7 @@ class BatchRunner(
                 lastGot = got
                 lastProgressAt = now()
             }
-            if (now() - lastProgressAt > 6000) throw BatchError("Нет подачи: ${componentName(node)}")
+            if (now() - lastProgressAt > settings().stallSeconds * 1000L) throw BatchError("Нет подачи: ${componentName(node)}")
             if (now() - t0 > (target / rate * 4000f).toLong() + 20000L) throw BatchError("Превышено время дозирования")
             delay(100)
         }
@@ -198,14 +200,14 @@ class BatchRunner(
 
     private suspend fun mix(i: Int, seconds: Int) {
         liftTo(-1)
-        machine.run(Node.MIXER, 80)
+        machine.run(Node.MIXER, settings().mixSpeed)
         var elapsedMs = 0L
         while (elapsedMs < seconds * 1000L) {
             ensureLink()
             if (paused) {
                 machine.stopAll()
                 while (paused) delay(100)
-                machine.run(Node.MIXER, 80)
+                machine.run(Node.MIXER, settings().mixSpeed)
             }
             delay(200)
             elapsedMs += 200

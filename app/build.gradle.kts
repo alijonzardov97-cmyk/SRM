@@ -12,13 +12,26 @@ android {
         applicationId = "com.srm.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = (project.findProperty("appVersionCode") as String?)?.toInt() ?: 1
+        versionName = (project.findProperty("appVersionName") as String?) ?: "0.1.0"
     }
 
+    val ksPath = System.getenv("KEYSTORE_PATH")
+    signingConfigs {
+        if (ksPath != null) {
+            create("srm") {
+                storeFile = file(ksPath)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = "srm"
+                keyPassword = System.getenv("KEYSTORE_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = false
+            // без ключа (локально) собираем отладочной подписью, чтобы сборка не падала
+            signingConfig = if (ksPath != null) signingConfigs.getByName("srm") else signingConfigs.getByName("debug")
         }
     }
     compileOptions {

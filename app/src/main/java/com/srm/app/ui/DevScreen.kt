@@ -1,0 +1,104 @@
+package com.srm.app.ui
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.srm.app.AppViewModel
+import com.srm.app.data.Settings
+import com.srm.app.update.GITHUB_REPO
+import com.srm.app.update.UpdateState
+
+@Composable
+fun DevScreen(vm: AppViewModel) {
+    val ctx = LocalContext.current
+    val s by vm.settings.collectAsState()
+    val up by vm.updater.state.collectAsState()
+    val st by vm.ble.state.collectAsState()
+    val repoUrl = "https://github.com/$GITHUB_REPO"
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ScreenTitle("Разработчик")
+
+        GlassCard {
+            Text("О разработчике", color = SrmColors.Muted, fontSize = 13.sp)
+            Text("Alijon", color = SrmColors.Text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+            Text("SRM · смеситель керамических красок", color = SrmColors.Muted, fontSize = 13.sp)
+            TextButton(onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(repoUrl))) }) {
+                Text("github.com/$GITHUB_REPO", color = SrmColors.Accent, fontSize = 14.sp)
+            }
+            Text("Версия приложения ${vm.updater.currentName} (сборка ${vm.updater.currentCode})", color = SrmColors.Text, fontSize = 13.sp)
+            Text("Протокол платы: 1" + if (st.supplyV > 0f) " · питание ${fmt1(st.supplyV)} В" else "", color = SrmColors.Text, fontSize = 13.sp)
+        }
+
+        GlassCard {
+            Text("Обновление", color = SrmColors.Muted, fontSize = 13.sp)
+            Text(
+                when (val u = up) {
+                    UpdateState.Idle -> "Нажмите «Проверить»"
+                    UpdateState.Checking -> "Проверяю GitHub…"
+                    UpdateState.UpToDate -> "Установлена последняя версия"
+                    is UpdateState.Available -> "Доступна версия ${u.info.versionName}"
+                    is UpdateState.Downloading -> "Скачивание ${u.percent} %"
+                    is UpdateState.Failed -> u.message
+                    UpdateState.NeedInstallPermission -> "Разрешите установку из этого приложения и нажмите «Обновить» ещё раз"
+                },
+                color = SrmColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { vm.checkForUpdates() }, enabled = up !is UpdateState.Checking && up !is UpdateState.Downloading) {
+                    Text("Проверить", color = SrmColors.Text)
+                }
+                (up as? UpdateState.Available)?.let { a ->
+                    Button(onClick = { vm.installUpdate(a.info) }, colors = ButtonDefaults.buttonColors(SrmColors.Accent, SrmColors.Ink)) {
+                        Text("Обновить", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        GlassCard {
+            Text("Настройки калибровок и дозирования", color = SrmColors.Muted, fontSize = 13.sp)
+            Stepper("Ёмкость A, г", s.capA.toInt(), 50, 50..5000) { v -> vm.updateSettings { it.copy(capA = v.toFloat()) } }
+            Stepper("Ёмкость B, г", s.capB.toInt(), 50, 50..5000) { v -> vm.updateSettings { it.copy(capB = v.toFloat()) } }
+            Stepper("Ёмкость C, г", s.capC.toInt(), 50, 50..5000) { v -> vm.updateSettings { it.copy(capC = v.toFloat()) } }
+            Stepper("Ёмкость бункера, г", s.capBase.toInt(), 100, 100..10000) { v -> vm.updateSettings { it.copy(capBase = v.toFloat()) } }
+            Stepper("Перемешивание, с", s.mixSeconds, 10, 10..1800) { v -> vm.updateSettings { it.copy(mixSeconds = v) } }
+            Stepper("Скорость мешалки, %", s.mixSpeed, 5, 10..100) { v -> vm.updateSettings { it.copy(mixSpeed = v) } }
+            Stepper("Скорость у цели, %", s.slowPercent, 5, 10..100) { v -> vm.updateSettings { it.copy(slowPercent = v) } }
+            Stepper("Таймаут «нет подачи», с", s.stallSeconds, 1, 2..30) { v -> vm.updateSettings { it.copy(stallSeconds = v) } }
+            TextButton(onClick = { vm.updateSettings { Settings() } }) { Text("Сбросить по умолчанию", color = SrmColors.Accent) }
+        }
+    }
+}
+
+@Composable
+private fun Stepper(label: String, value: Int, step: Int, range: IntRange, onChange: (Int) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = SrmColors.Text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        OutlinedButton(onClick = { onChange((value - step).coerceIn(range)) }) { Text("−", color = SrmColors.Text) }
+        Text("$value", color = SrmColors.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 12.dp))
+        OutlinedButton(onClick = { onChange((value + step).coerceIn(range)) }) { Text("+", color = SrmColors.Text) }
+    }
+}

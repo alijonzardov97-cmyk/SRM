@@ -19,6 +19,14 @@ import androidx.compose.ui.Modifier
 import com.srm.app.test.TestScreen
 import com.srm.app.ui.BatchScreen
 import com.srm.app.ui.CalibScreen
+import com.srm.app.ui.DevScreen
+import com.srm.app.update.UpdateState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.srm.app.ui.DosingScreen
 import com.srm.app.ui.HomeScreen
 import com.srm.app.ui.RecipesScreen
@@ -43,6 +51,18 @@ class MainActivity : ComponentActivity() {
                 val screen by vm.screen.collectAsState()
                 val batch by vm.runner.ui.collectAsState()
 
+                val up by vm.updater.state.collectAsState()
+                var dismissed by remember { mutableStateOf(false) }
+                (up as? UpdateState.Available)?.takeIf { !dismissed && !batch.active }?.let { a ->
+                    AlertDialog(
+                        onDismissRequest = { dismissed = true },
+                        title = { Text("Доступно обновление") },
+                        text = { Text("Версия ${a.info.versionName}" + if (a.info.notes.isNotBlank()) "\n\n${a.info.notes}" else "") },
+                        confirmButton = { TextButton(onClick = { dismissed = true; vm.installUpdate(a.info) }) { Text("Обновить") } },
+                        dismissButton = { TextButton(onClick = { dismissed = true }) { Text("Позже") } },
+                    )
+                }
+
                 BackHandler(enabled = screen != Screen.Home) { vm.back() }
 
                 Column(Modifier.fillMaxSize().background(SrmColors.Bg).statusBarsPadding()) {
@@ -54,6 +74,7 @@ class MainActivity : ComponentActivity() {
                             Screen.Dosing -> DosingScreen(vm)
                             Screen.Calib -> CalibScreen(vm)
                             Screen.Test -> TestScreen(vm, connect)
+                            Screen.Dev -> DevScreen(vm)
                         }
                     }
                     SrmBottomBar(screen, batch.active) { vm.go(it) }

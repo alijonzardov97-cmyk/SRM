@@ -54,3 +54,22 @@ fun componentName(node: Node): String = when (node) {
     Node.AUGER -> "Основа (порошок)"
     else -> node.name
 }
+
+/** Настройки машины, меняются в окне «Разработчик». */
+data class Settings(
+    val capA: Float = 500f,
+    val capB: Float = 500f,
+    val capC: Float = 500f,
+    val capBase: Float = 1500f,
+    val mixSeconds: Int = 180,
+    val mixSpeed: Int = 80,
+    val slowPercent: Int = 35,
+    val stallSeconds: Int = 6,
+) {
+    fun capacity(node: Node): Float = when (node) {
+        Node.PUMP_A -> capA
+        Node.PUMP_B -> capB
+        Node.PUMP_C -> capC
+        else -> capBase
+    }
+}

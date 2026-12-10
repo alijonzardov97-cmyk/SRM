@@ -9,17 +9,20 @@ import com.srm.app.ble.SrmProtocol
 import com.srm.app.data.CalibEntry
 import com.srm.app.data.Recipe
 import com.srm.app.data.Store
-import com.srm.app.data.capacityOf
+import com.srm.app.data.Settings
 import com.srm.app.data.defaultRate
 import com.srm.app.machine.BatchRunner
 import com.srm.app.machine.Calibrator
 import com.srm.app.machine.Machine
+import com.srm.app.update.UpdateState
+import com.srm.app.update.Updater
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-enum class Screen { Home, Recipes, Batch, Dosing, Calib, Test }
+enum class Screen { Home, Recipes, Batch, Dosing, Calib, Test, Dev }
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val store = Store(app)
@@ -42,9 +45,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _inventory = MutableStateFlow(store.loadInventory())
     val inventory: StateFlow<Map<Node, Float>> = _inventory.asStateFlow()
 
+    private val _settings = MutableStateFlow(store.loadSettings())
+    val settings: StateFlow<Settings> = _settings.asStateFlow()
+
+    val updater = Updater(app)
+
     val runner = BatchRunner(
         scope = viewModelScope, machine = machine,
         rateOf = { _calib.value[it]?.gramsPerSec ?: defaultRate(it) },
+        settings = { _settings.value },
         onFinished = ::batchFinished,
     )
 
@@ -97,9 +106,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refill(node: Node) {
-        _inventory.update { it + (node to capacityOf(node)) }
+        _inventory.update { it + (node to _settings.value.capacity(node)) }
         store.saveInventory(_inventory.value)
     }
+
+    fun updateSettings(f: (Settings) -> Settings) {
+        _settings.update(f)
+        store.saveSettings(_settings.value)
+    }
+
+    fun checkForUpdates() { viewModelScope.launch { updater.check() } }
+
+    fun installUpdate(info: com.srm.app.update.UpdateInfo) { viewModelScope.launch { updater.downloadAndInstall(info) } }
+
+    init { checkForUpdates() }
 
     fun tareScale() { ble.send(SrmProtocol.command(SrmProtocol.CMD_TARE)) }
     fun zeroVacuum() { ble.send(SrmProtocol.command(SrmProtocol.CMD_ZERO_VACUUM)) }
