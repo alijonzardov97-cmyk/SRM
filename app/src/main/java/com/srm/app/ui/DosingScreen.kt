@@ -32,6 +32,8 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
@@ -185,18 +187,17 @@ private fun Cup(layers: List<Pair<Color, Float>>, mixP: Float, phase: Float, bla
                     val cy = (fillTop + bottom) / 2f
                     val halfH = (bottom - fillTop) / 2f
                     val palette = (layers.map { it.first }.ifEmpty { listOf(Color.White) }) + Color.White
-                    // цветные разводы кружатся и по мере перемешивания стягиваются и становятся оранжевыми
-                    for (i in 0 until 8) {
-                        val dir = if (i % 2 == 0) 1f else -1f
-                        val ang = i * 2f * PI.toFloat() / 8f + phase * dir * (1.1f + 0.3f * (i % 3)) * (1f - 0.6f * mixP)
-                        val rx = w * (0.22f + 0.07f * (i % 3)) * (1f - 0.7f * mixP)
-                        val ry = halfH * (0.55f + 0.1f * (i % 2)) * (1f - 0.7f * mixP)
-                        val c = Offset(cx + rx * cos(ang), cy + ry * sin(ang))
-                        val q = ((mixP - 0.08f * (i % 4)) * 1.4f).coerceIn(0f, 1f)
-                        val col = lerp(palette[i % palette.size], MixOrange, q)
-                        val rad = w * (0.20f + 0.10f * mixP + 0.02f * (i % 3))
+                    // «дымка»: большие размытые облака дрейфуют и по мере перемешивания сливаются в оранжевый
+                    for (i in 0 until 5) {
+                        val c = Offset(
+                            cx + w * 0.26f * sin(phase * (0.5f + 0.13f * i) + i * 2f) * (1f - 0.8f * mixP),
+                            cy + halfH * 0.9f * sin(phase * (0.37f + 0.11f * i) + i * 3f) * (1f - 0.8f * mixP),
+                        )
+                        val q = (mixP * 1.2f - 0.05f * i).coerceIn(0f, 1f)
+                        val col = lerp(palette[i % palette.size], MixOrange, q * q * (3f - 2f * q))
+                        val rad = w * (0.35f + 0.23f * mixP)
                         drawCircle(
-                            brush = Brush.radialGradient(listOf(col.copy(alpha = 0.9f), col.copy(alpha = 0f)), center = c, radius = rad),
+                            brush = Brush.radialGradient(listOf(col.copy(alpha = 0.85f), col.copy(alpha = 0f)), center = c, radius = rad),
                             radius = rad, center = c,
                         )
                     }
@@ -207,10 +208,52 @@ private fun Cup(layers: List<Pair<Color, Float>>, mixP: Float, phase: Float, bla
         }
         if (blade) {
             val cx = w / 2f
-            drawLine(Color.White.copy(alpha = 0.8f), Offset(cx, 0f), Offset(cx, bottom - 12f), strokeWidth = 4f, cap = StrokeCap.Round)
-            val half = w * 0.26f * abs(cos(phase * 4f)) + 4f
-            drawLine(Color.White.copy(alpha = 0.85f), Offset(cx - half, bottom - 12f), Offset(cx + half, bottom - 12f), strokeWidth = 6f, cap = StrokeCap.Round)
+            val k = abs(cos(phase * 3f))
+            val y1 = bottom - (bottom - top) * 0.04f
+            val y0 = y1 - (bottom - top) * 0.67f
+            // полуширина рамки следует форме стакана: сверху шире, у дна уже
+            fun f(y: Float): Float {
+                val t = ((y - top) / (bottom - top)).coerceIn(0f, 1f)
+                val cupHalf = (topR - topL) / 2f * (1f - t) + (botR - botL) / 2f * t
+                return (0.66f * cupHalf * k).coerceAtLeast(w * 0.015f)
+            }
+            val stemW = w * 0.053f
+            val black = Color(0xFF0B0B0B)
+            val edge = Color.White.copy(alpha = 0.6f)
+            drawRect(black, Offset(cx - stemW, 0f), Size(stemW * 2f, y0 + 6f))
+            drawRect(edge, Offset(cx - stemW, 0f), Size(stemW * 2f, y0 + 6f), style = Stroke(width = 2f))
+            val plate = Path().apply {
+                fillType = PathFillType.EvenOdd
+                roundPoly(listOf(Offset(cx - f(y0), y0), Offset(cx + f(y0), y0), Offset(cx + f(y1), y1), Offset(cx - f(y1), y1)), minOf(w * 0.05f, f(y0)))
+                val wy0 = y0 + (y1 - y0) * 0.09f
+                val wy1 = y1 - (y1 - y0) * 0.09f
+                fun win(u0: Float, u1: Float) = roundPoly(
+                    listOf(Offset(cx + f(wy0) * u0, wy0), Offset(cx + f(wy0) * u1, wy0), Offset(cx + f(wy1) * u1, wy1), Offset(cx + f(wy1) * u0, wy1)),
+                    minOf(w * 0.03f, f(wy0) * (u1 - u0) / 2f),
+                )
+                win(-0.8f, -0.12f)
+                win(0.1f, 0.8f)
+            }
+            drawPath(plate, black)
+            drawPath(plate, edge, style = Stroke(width = 2f))
         }
         drawPath(cup, Color.White.copy(alpha = 0.55f), style = Stroke(width = 3f))
     }
+}
+
+/** Многоугольник со скруглёнными углами радиуса r. */
+private fun Path.roundPoly(pts: List<Offset>, r: Float) {
+    val n = pts.size
+    for (i in 0 until n) {
+        val p = pts[i]; val prev = pts[(i + n - 1) % n]; val next = pts[(i + 1) % n]
+        val dp = prev - p; val dn = next - p
+        val lp = sqrt(dp.x * dp.x + dp.y * dp.y).coerceAtLeast(0.001f)
+        val ln = sqrt(dn.x * dn.x + dn.y * dn.y).coerceAtLeast(0.001f)
+        val rr = minOf(r, lp / 2f, ln / 2f)
+        val a = Offset(p.x + dp.x / lp * rr, p.y + dp.y / lp * rr)
+        val b = Offset(p.x + dn.x / ln * rr, p.y + dn.y / ln * rr)
+        if (i == 0) moveTo(a.x, a.y) else lineTo(a.x, a.y)
+        quadraticBezierTo(p.x, p.y, b.x, b.y)
+    }
+    close()
 }
