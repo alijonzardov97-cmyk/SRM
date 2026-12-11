@@ -25,6 +25,8 @@ class DemoDevice(private val onState: (DeviceState) -> Unit) {
     @Volatile private var pos = 1f          // 1 = верх (OPT1), 0 = низ (OPT2)
     @Volatile private var valve = false
     @Volatile private var vac = -82f
+    @Volatile private var turnBusy = false
+    @Volatile private var turnDone = false
     @Volatile private var lastCmd = System.currentTimeMillis()
 
     fun start() {
@@ -55,6 +57,7 @@ class DemoDevice(private val onState: (DeviceState) -> Unit) {
 
     private fun snapshot() = DeviceState(
         opt1Top = pos >= 0.999f, opt2Bottom = pos <= 0.001f, valveOpen = valve, error = false,
+        mixerRpm = Math.abs(out[6] ?: 0) * 6, turnBusy = turnBusy, turnDone = turnDone,
         vacuumKpa = vac, weightG = raw - tare + (Random.nextFloat() - 0.5f) * 0.06f, supplyV = 12.0f,
     )
 
@@ -69,6 +72,11 @@ class DemoDevice(private val onState: (DeviceState) -> Unit) {
             SrmProtocol.CMD_STOP -> out.remove(node)
             SrmProtocol.CMD_STOP_ALL -> out.clear()
             SrmProtocol.CMD_TARE -> tare = raw
+            SrmProtocol.CMD_MIX_TURNS -> scope.launch {
+                turnDone = false; turnBusy = true
+                delay(value * 40L)   // условно: 10 = 1 оборот ≈ 0,4 с
+                turnBusy = false; turnDone = true
+            }
         }
     }
 }

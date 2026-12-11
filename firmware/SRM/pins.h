@@ -62,3 +62,13 @@ constexpr float PRESSURE_KPA_PER_MV = 0.0379f;
 constexpr int PIN_BTN_DOWN = 17;          // «SW2»: мешалка вниз до OPT2 (установить мешалку)
 constexpr int PIN_BTN_UP = 13;            // «SW3»: мешалка вверх до OPT1
 constexpr bool BTN_ACTIVE_LEVEL = HIGH;   // уровень при касании (у большинства сенсорных модулей HIGH)
+
+// ---- Обороты мешалки: выход FG мотора JGB37 (XP2, pin 2) → IO12 ----
+// ВНИМАНИЕ: IO12 у ESP32 — strapping-вывод (MTDI). Если при включении на нём высокий уровень, WROOM-32U не загружается
+// (напряжение флэш выбирается 1,8 В). Проверьте уровень FG при включении и амплитуду (JGB37 может давать 5 В).
+constexpr int PIN_MIX_FG = 12;
+constexpr float FG_PULSES_PER_REV = 6.0f;     // импульсов FG на оборот ВЫХОДНОГО вала. ПРОВЕРЬТЕ: покрутите вал рукой на 10 оборотов и посчитайте
+constexpr uint32_t FG_MIN_US = 150;           // импульсы короче/чаще игнорируются (дребезг)
+constexpr bool MIX_STALL_DETECT = true;       // останавливать мешалку и сообщать об ошибке, если FG молчит при включённом моторе
+constexpr uint32_t MIX_STALL_MS = 2500;
+constexpr uint32_t MIX_TURN_TIMEOUT_MS = 6000; // максимум на отвинчивание «N оборотов»
