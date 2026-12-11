@@ -160,6 +160,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.saveRecipes(_recipes.value)
     }
 
+    // ---- калибровка FG и проверка парковки мешалки ----
+    private val _fgCal = MutableStateFlow("")
+    val fgCal: StateFlow<String> = _fgCal.asStateFlow()
+    @Volatile private var calStartPulses = 0
+    @Volatile private var calPulses = 0
+
+    fun fgCalStart() {
+        if (runner.isActive || _alarm.value || ble.link.value != com.srm.app.ble.LinkState.READY || ble.demo.value) return
+        viewModelScope.launch {
+            val speed = 30
+            val s0 = ble.state.value.fgPulses
+            _fgCal.value = "Мешалка вращается 10 с, считайте обороты выходного вала…"
+            machine.run(Node.MIXER, speed)
+            kotlinx.coroutines.delay(10000)
+            machine.stop(Node.MIXER)
+            kotlinx.coroutines.delay(1500)   // дать провернуться по инерции
+            val s1 = ble.state.value.fgPulses
+            calPulses = (s1 - s0) and 0xFFFF
+            _fgCal.value = "Насчитано импульсов: $calPulses. Введите, сколько оборотов сделал выходной вал, и нажмите «Применить»"
+        }
+    }
+
+    fun fgCalApply(revs: Float) {
+        if (calPulses <= 0 || revs <= 0f) { _fgCal.value = "Сначала выполните «Старт 10 с»"; return }
+        val ppr = calPulses / revs
+        val v = Math.round(ppr * 10f)
+        if (v !in 10..32000) { _fgCal.value = "Получилось странное значение (${"%.1f".format(ppr)}). Проверьте число оборотов"; return }
+        ble.send(com.srm.app.ble.SrmProtocol.command(com.srm.app.ble.SrmProtocol.CMD_FG_CAL, 0, v))
+        _fgCal.value = "Сохранено: ${"%.1f".format(v / 10f)} импульсов на оборот. Нулевое положение сброшено: задайте его кнопками на приборе"
+        calPulses = 0
+    }
+
+    fun parkTest() {
+        if (runner.isActive || _alarm.value || ble.link.value != com.srm.app.ble.LinkState.READY || !ble.state.value.zeroValid) return
+        ble.send(com.srm.app.ble.SrmProtocol.command(com.srm.app.ble.SrmProtocol.CMD_MIX_PARK, settings.value.parkSpeed, 0))
+    }
+
     fun startBatch() {
         if (_alarm.value) return
         runner.start(selected)

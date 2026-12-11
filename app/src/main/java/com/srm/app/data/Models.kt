@@ -67,6 +67,7 @@ data class Settings(
     val unscrewTurns10: Int = 15,       // отвинчивание: обороты ×10 (15 = 1,5 оборота), считает плата по FG
     val unscrewMs: Int = 6000,          // лимит времени на отвинчивание, если FG молчит
     val unscrewSpeed: Int = 30,
+    val parkSpeed: Int = 15,            // скорость доворота мешалки в нулевой угол перед подъёмом
     val descentSpeed: Int = 25,         // обороты мешалки при спуске к жидкости
     val mixSpeed: Int = 80,
     val slowPercent: Int = 35,

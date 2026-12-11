@@ -19,7 +19,7 @@ static const char* STATE_UUID   = "6e5a0003-5352-4d00-a000-000000000001";
 static const char* OTA_CTRL_UUID = "6e5a0004-5352-4d00-a000-000000000001";
 static const char* OTA_DATA_UUID = "6e5a0005-5352-4d00-a000-000000000001";
 
-enum Cmd : uint8_t { CMD_SET = 1, CMD_STOP = 2, CMD_STOP_ALL = 3, CMD_PING = 4, CMD_TARE = 5, CMD_ZERO_VAC = 6, CMD_CAL_SCALE = 7, CMD_LOCK = 8, CMD_MIX_TURNS = 9 };
+enum Cmd : uint8_t { CMD_SET = 1, CMD_STOP = 2, CMD_STOP_ALL = 3, CMD_PING = 4, CMD_TARE = 5, CMD_ZERO_VAC = 6, CMD_CAL_SCALE = 7, CMD_LOCK = 8, CMD_MIX_TURNS = 9, CMD_MIX_PARK = 10, CMD_MIX_ZERO = 11, CMD_FG_CAL = 12 };
 enum Node : uint8_t { N_PUMP_A = 1, N_PUMP_B, N_PUMP_C, N_AUGER, N_LIFT, N_MIXER, N_VIBRO, N_LED, N_VALVE };
 
 // объявлено выше всех функций: Arduino IDE сама вставляет прототипы перед первой функцией
@@ -170,9 +170,20 @@ static int speedOf[10] = {0};
 // ---------- Обороты мешалки (FG) ----------
 static volatile uint32_t fgPulses = 0;
 static volatile uint32_t fgLastUs = 0;
+static volatile int32_t mixAngleP = 0;      // угол мешалки в импульсах FG от нуля; плюс = против часовой (рабочее направление)
+static volatile int8_t mixDirSign = 1;      // направление, в которое включили мотор последний раз (FG направления не даёт)
+static float fgPpr = FG_PPR_DEFAULT;        // импульсов на оборот выходного вала
+static bool zeroValid = false;              // ноль задан и счёт углов достоверен
+static bool parkJob = false, parkDone = false;
+static uint32_t parkStartMs = 0;
 static void IRAM_ATTR fgIsr() {
     uint32_t t = micros();
-    if (t - fgLastUs >= FG_MIN_US) { fgPulses++; fgLastUs = t; }
+    if (t - fgLastUs >= FG_MIN_US) { fgPulses++; mixAngleP += mixDirSign; fgLastUs = t; }
+}
+// угол внутри оборота, в импульсах 0…fgPpr
+static float angleInTurn() {
+    float a = fmodf((float)mixAngleP, fgPpr);
+    return a < 0 ? a + fgPpr : a;
 }
 static uint16_t mixRpm = 0;
 static uint32_t rpmLastMs = 0, rpmLastPulses = 0;
@@ -215,6 +226,7 @@ static void stopNode(uint8_t n) {
 }
 static void stopAll() {
     turnJob = false;
+    parkJob = false;
     mixerFault = false;
     liftFault = false;
     for (uint8_t n = N_PUMP_A; n <= N_VALVE; n++) stopNode(n);
@@ -244,6 +256,7 @@ static void setNode(uint8_t n, int v) {
                 delay(300);
             }
             mixCw = cw;
+            mixDirSign = cw ? -1 : 1;
             if (speedOf[n] == 0 && sp != 0) mixMoveMs = millis();
             digitalWrite(PIN_MIX_DIR, cw ? !MIX_DIR_LEVEL : MIX_DIR_LEVEL);
             speedOf[n] = sp;
@@ -329,7 +342,7 @@ static void handle(const Packet& p) {
             if (otaActive || p.value <= 0) break;
             int sp = constrain((int)p.node, 5, 100);
             if (speedOf[N_MIXER] != 0) { stopNode(N_MIXER); delay(300); }
-            turnTargetPulses = (uint32_t)lroundf(p.value / 10.0f * FG_PULSES_PER_REV);
+            turnTargetPulses = (uint32_t)lroundf(p.value / 10.0f * fgPpr);
             turnStartPulses = fgPulses;
             turnStartMs = millis();
             turnDone = false;
@@ -337,6 +350,31 @@ static void handle(const Packet& p) {
             setNode(N_MIXER, -sp);
             break;
         }
+        case CMD_MIX_PARK: {
+            // node = скорость %, вращение против часовой до нуля (угла, заданного кнопкой «вверх» внизу), подход всегда с одной стороны
+            if (otaActive || !zeroValid) break;
+            int sp = constrain((int)p.node, 5, 100);
+            if (speedOf[N_MIXER] != 0) { stopNode(N_MIXER); delay(300); }
+            parkDone = false;
+            float cur = angleInTurn();
+            if (cur < 1.0f || fgPpr - cur <= PARK_COAST_PULSES) { parkDone = true; break; }   // уже в нуле
+            parkJob = true;
+            parkStartMs = millis();
+            setNode(N_MIXER, sp);
+            break;
+        }
+        case CMD_MIX_ZERO:
+            if (otaActive) break;
+            mixAngleP = 0; zeroValid = true;
+            break;
+        case CMD_FG_CAL:
+            // value = импульсов на оборот ×10; хранится в памяти, ноль после этого надо задать заново
+            if (p.value >= 10) {
+                fgPpr = p.value / 10.0f;
+                prefs.putFloat("fgppr", fgPpr);
+                zeroValid = false;
+            }
+            break;
         case CMD_LOCK:
             lockUntil = p.value ? millis() + 1500 : 0;
             break;
@@ -376,7 +414,7 @@ static void handle(const Packet& p) {
 
 static void sendState() {
     if (!connected || !stateChar) return;
-    uint8_t b[14] = {0};
+    uint8_t b[21] = {0};
     b[0] = 1;
     b[1] = (optTop() ? 1 : 0) | (optBottom() ? 2 : 0) | (valveOpen ? 4 : 0) | (error ? 8 : 0) | (turnJob ? 16 : 0) | (turnDone ? 32 : 0) | (mixerFault ? 64 : 0) | (liftFault ? 128 : 0);
     int16_t vac = (int16_t)lroundf(vacuumKpa * 10.0f);
@@ -386,6 +424,12 @@ static void sendState() {
     // b[8..9] напряжение питания: делителя на плате нет, остаётся 0
     b[10] = FW_VERSION & 0xFF; b[11] = (FW_VERSION >> 8) & 0xFF;   // версия прошивки
     b[12] = mixRpm & 0xFF; b[13] = (mixRpm >> 8) & 0xFF;            // обороты мешалки, об/мин (по FG)
+    b[14] = fgPulses & 0xFF; b[15] = (fgPulses >> 8) & 0xFF;          // счётчик импульсов FG (младшие 16 бит), для калибровки
+    uint16_t ang = (uint16_t)lroundf(angleInTurn() / fgPpr * 3600.0f) % 3600;   // угол внутри оборота, 0,1°
+    b[16] = ang & 0xFF; b[17] = (ang >> 8) & 0xFF;
+    b[18] = (zeroValid ? 1 : 0) | (parkJob ? 2 : 0) | (parkDone ? 4 : 0);
+    uint16_t pprX10 = (uint16_t)lroundf(fgPpr * 10.0f);
+    b[19] = pprX10 & 0xFF; b[20] = (pprX10 >> 8) & 0xFF;               // импульсов на оборот ×10
     stateChar->setValue(b, sizeof(b));
     stateChar->notify();
 }
@@ -507,6 +551,7 @@ static void onButton(int i) {
         if (n != N_LIFT && n != N_LED && speedOf[n] != 0) return;  // что-то ещё включено
     if (valveOpen) return;
     if (localLift && speedOf[N_LIFT] != 0) { stopNode(N_LIFT); return; }   // нажатие во время движения = стоп
+    if (i == 1 && optBottom()) { mixAngleP = 0; zeroValid = true; }   // «вверх» с нижней точки: мешалка установлена, это нулевой угол
     localLift = true;
     setNode(N_LIFT, i == 0 ? -100 : 100);
     if (speedOf[N_LIFT] == 0) localLift = false;                   // уже на концевике
@@ -552,6 +597,8 @@ void setup() {
     hxTare = prefs.getInt("tare", 0);
     hxCounts = prefs.getFloat("cnt", DEFAULT_COUNTS_PER_GRAM);
     vacZeroMv = prefs.getFloat("vzero", 0.0f);
+    fgPpr = prefs.getFloat("fgppr", FG_PPR_DEFAULT);
+    if (fgPpr < 1.0f) fgPpr = FG_PPR_DEFAULT;
     if (vacZeroMv == 0.0f) vacZeroMv = pressureMv();   // пока не задан ноль: текущее давление считается атмосферным
 
     cmdQueue = xQueueCreate(16, sizeof(Packet));
@@ -601,7 +648,7 @@ void loop() {
     uint32_t nowMs = millis();
     if (nowMs - rpmLastMs >= 200) {
         uint32_t pulses = fgPulses;
-        float rev = (pulses - rpmLastPulses) / FG_PULSES_PER_REV;
+        float rev = (pulses - rpmLastPulses) / fgPpr;
         mixRpm = (uint16_t)lroundf(rev * 60000.0f / (nowMs - rpmLastMs));
         rpmLastPulses = pulses;
         rpmLastMs = nowMs;
@@ -614,10 +661,20 @@ void loop() {
             turnJob = false;
             turnDone = true;
         }
-    } else if (MIX_STALL_DETECT && speedOf[N_MIXER] != 0 && !mixerFault && nowMs - mixMoveMs > MIX_STALL_MS) {
-        stopNode(N_MIXER);
-        mixerFault = true;
+    } else {
+        if (parkJob) {
+            float cur = angleInTurn();
+            float rem = (cur < 1.0f) ? 0.0f : fgPpr - cur;       // сколько импульсов осталось до нуля
+            if (rem <= PARK_COAST_PULSES) { stopNode(N_MIXER); parkJob = false; parkDone = true; }
+            else if (nowMs - parkStartMs > PARK_TIMEOUT_MS) { stopNode(N_MIXER); parkJob = false; mixerFault = true; }
+        }
+        if (MIX_STALL_DETECT && speedOf[N_MIXER] != 0 && !mixerFault && nowMs - mixMoveMs > MIX_STALL_MS) {
+            stopNode(N_MIXER);
+            parkJob = false;
+            mixerFault = true;
+        }
     }
+    if (mixerFault) zeroValid = false;   // после заклинивания угол неизвестен
 
     // 6. ошибки: плата PCA9685 не отвечает или весы молчат дольше 2 с после старта
     bool scaleDead = millis() - bootMs > 3000 && (millis() - hxLastOk > 2000);

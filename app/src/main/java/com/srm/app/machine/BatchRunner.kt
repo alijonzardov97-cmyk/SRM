@@ -89,6 +89,14 @@ class BatchRunner(
             _events.tryEmit(BatchEvent.ALARM)
             return
         }
+        if (recipe.grams(Node.PUMP_C) > 0.001f && !ble.state.value.zeroValid) {
+            _ui.value = BatchUi(
+                recipe.name, active = false,
+                error = "Нулевое положение мешалки не задано. Нажмите на приборе кнопку «вниз», установите мешалку как нужно, затем кнопку «вверх»",
+            )
+            _events.tryEmit(BatchEvent.ALARM)
+            return
+        }
         val stages = stagesOf(recipe)
         _ui.value = BatchUi(recipe.name, active = true, stages = stages)
         _events.tryEmit(BatchEvent.START)
@@ -192,6 +200,7 @@ class BatchRunner(
         if (hasC) {
             // мешалка наверх (стоит), ждём, пока остатки стекут в стакан
             modStage(idx) { it.copy(status = StageStatus.ACTIVE) }
+            parkMixer()
             liftTo(+1)
             timedWait(idx, settings().dripSeconds * 1000L) {}
             modStage(idx) { it.copy(status = StageStatus.DONE) }
@@ -311,6 +320,23 @@ class BatchRunner(
         timedWait(i, seconds * 1000L) { machine.run(Node.MIXER, settings().mixSpeed) }
         machine.stop(Node.MIXER)
         modStage(i) { it.copy(status = StageStatus.DONE, done = seconds.toFloat()) }
+    }
+
+    /** Доворот мешалки в нулевой угол (тот, в котором её установили вручную), чтобы наверху она ничего не задевала. */
+    private suspend fun parkMixer() {
+        val st = settings()
+        machine.stop(Node.MIXER)
+        delay(500)
+        if (!ble.state.value.zeroValid) throw BatchError("Нулевое положение мешалки потеряно. Опустите головку, установите мешалку и нажмите кнопку «вверх»")
+        ble.send(SrmProtocol.command(SrmProtocol.CMD_MIX_PARK, st.parkSpeed, 0))
+        delay(450)
+        val t0 = now()
+        while (!ble.state.value.parkDone) {
+            ensureLink()
+            delay(50)
+            if (now() - t0 > 25000L) throw BatchError("Мешалка не встала в нулевой угол")
+        }
+        delay(300)
     }
 
     /** Отвинчивание: плата сама вращает мешалку по часовой на заданное число оборотов (считает по сигналу FG). */

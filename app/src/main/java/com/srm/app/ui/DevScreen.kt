@@ -102,6 +102,33 @@ fun DevScreen(vm: AppViewModel) {
         }
 
         GlassCard {
+            val cal by vm.fgCal.collectAsState()
+            var revs by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+            val ready = link == LinkState.READY && !demo && !batch.active && !alarm
+            Text("Мешалка: угол и калибровка FG", color = SrmColors.Muted, fontSize = 13.sp)
+            Text(
+                if (link != LinkState.READY || st.fgPpr <= 0f) "Нет данных платы (нужна новая прошивка)"
+                else "Угол ${fmt1(st.mixerAngleDeg)}° · ${if (st.zeroValid) "ноль задан" else "ноль не задан"} · ${fmt1(st.fgPpr)} имп/об",
+                color = SrmColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+            )
+            Text("Ноль задаётся на приборе: кнопка «вниз», установить мешалку как нужно, кнопка «вверх».",
+                color = SrmColors.Muted, fontSize = 12.sp)
+            if (cal.isNotEmpty()) Text(cal, color = SrmColors.Text, fontSize = 14.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = { vm.fgCalStart() }, enabled = ready) { Text("Старт 10 с", color = SrmColors.Text) }
+                androidx.compose.material3.OutlinedTextField(
+                    revs, { revs = it.replace(',', '.') }, label = { Text("Оборотов") }, singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+                )
+                Button(onClick = { vm.fgCalApply(revs.toFloatOrNull() ?: 0f) }, enabled = ready,
+                    colors = ButtonDefaults.buttonColors(SrmColors.Accent, SrmColors.Ink)) { Text("Применить", fontWeight = FontWeight.Bold) }
+            }
+            OutlinedButton(onClick = { vm.parkTest() }, enabled = ready && st.zeroValid) { Text("Проверить парковку", color = SrmColors.Text) }
+            Stepper("Скорость парковки, %", s.parkSpeed, 5, 5..40) { v -> vm.updateSettings { it.copy(parkSpeed = v) } }
+        }
+
+        GlassCard {
             Text("Прошивка прибора", color = SrmColors.Muted, fontSize = 13.sp)
             Text(
                 when {
