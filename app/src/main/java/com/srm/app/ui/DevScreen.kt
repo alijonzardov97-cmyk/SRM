@@ -187,7 +187,8 @@ fun DevScreen(vm: AppViewModel) {
             Stepper("Отвинчивание мешалки, 0,1 оборота", s.unscrewTurns10, 1, 3..60) { v -> vm.updateSettings { it.copy(unscrewTurns10 = v) } }
             Stepper("Лимит времени отвинчивания, мс", s.unscrewMs, 500, 1000..10000) { v -> vm.updateSettings { it.copy(unscrewMs = v) } }
             Stepper("Скорость отвинчивания, %", s.unscrewSpeed, 5, 10..60) { v -> vm.updateSettings { it.copy(unscrewSpeed = v) } }
-            Stepper("Скорость мешалки при спуске, %", s.descentSpeed, 5, 5..60) { v -> vm.updateSettings { it.copy(descentSpeed = v) } }
+            Stepper("Скорость мешалки в начале перемешивания, %", s.descentSpeed, 5, 5..60) { v -> vm.updateSettings { it.copy(descentSpeed = v) } }
+            Stepper("Время на малых оборотах внизу, с", s.startSeconds, 1, 0..60) { v -> vm.updateSettings { it.copy(startSeconds = v) } }
             Stepper("Скорость мешалки, %", s.mixSpeed, 5, 10..100) { v -> vm.updateSettings { it.copy(mixSpeed = v) } }
             Stepper("Скорость у цели, %", s.slowPercent, 5, 10..100) { v -> vm.updateSettings { it.copy(slowPercent = v) } }
             Stepper("Таймаут «нет подачи», с", s.stallSeconds, 1, 2..30) { v -> vm.updateSettings { it.copy(stallSeconds = v) } }
