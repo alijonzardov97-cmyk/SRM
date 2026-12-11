@@ -68,7 +68,8 @@ data class Settings(
     val unscrewMs: Int = 6000,          // лимит времени на отвинчивание, если FG молчит
     val unscrewSpeed: Int = 30,
     val parkSpeed: Int = 15,            // скорость доворота мешалки в нулевой угол перед подъёмом
-    val descentSpeed: Int = 25,         // обороты мешалки при спуске к жидкости
+    val descentSpeed: Int = 25,         // обороты мешалки в начале перемешивания (внизу), %
+    val startSeconds: Int = 5,          // сколько секунд внизу мешалка вращается на малых оборотах, потом рабочие
     val mixSpeed: Int = 80,
     val slowPercent: Int = 35,
     val stallSeconds: Int = 6,
