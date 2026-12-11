@@ -15,7 +15,14 @@ import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.os.Build
 import android.os.ParcelUuid
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -43,6 +50,26 @@ class BleClient(private val context: Context) {
 
     private var gatt: BluetoothGatt? = null
     private var cmdChar: BluetoothGattCharacteristic? = null
+    private var otaCtrl: BluetoothGattCharacteristic? = null
+    private var otaData: BluetoothGattCharacteristic? = null
+    private var stateChar: BluetoothGattCharacteristic? = null
+
+    /** Согласованный MTU; по нему приложение выбирает размер пакета при обновлении прошивки. */
+    @Volatile var mtu: Int = 23
+        private set
+
+    /** Прошивка платы умеет обновляться по воздуху (есть характеристики OTA). */
+    val otaSupported: Boolean get() = otaCtrl != null && otaData != null && !_demo.value
+
+    /** Уведомления OTA от платы: [тип, значение u32 LE]. */
+    private val _otaEvents = MutableSharedFlow<ByteArray>(extraBufferCapacity = 128)
+    val otaEvents: SharedFlow<ByteArray> = _otaEvents.asSharedFlow()
+
+    /** На время обновления обычные команды (PING и др.) не отправляются, чтобы не мешать записи данных. */
+    @Volatile var otaBusy: Boolean = false
+
+    private val writeLock = Mutex()
+    @Volatile private var pendingWrite: CompletableDeferred<Int>? = null
 
     val bluetoothOn: Boolean get() = adapter?.isEnabled == true
 
@@ -104,12 +131,16 @@ class BleClient(private val context: Context) {
         gatt?.close()
         gatt = null
         cmdChar = null
+        otaCtrl = null
+        otaData = null
+        otaBusy = false
         _link.value = LinkState.IDLE
     }
 
     /** Возвращает false, если соединения нет или запись не принята стеком. */
     fun send(bytes: ByteArray): Boolean {
         demoDevice?.let { it.handle(bytes); return true }
+        if (otaBusy) return true
         val g = gatt ?: return false
         val c = cmdChar ?: return false
         if (_link.value != LinkState.READY) return false
@@ -126,19 +157,80 @@ class BleClient(private val context: Context) {
         }
     }
 
+    private fun route(uuid: java.util.UUID, value: ByteArray) {
+        if (uuid == SrmProtocol.CHAR_OTA_CTRL) _otaEvents.tryEmit(value.copyOf())
+        else SrmProtocol.parseState(value)?.let { _state.value = it }
+    }
+
+    private fun enableNotify(g: BluetoothGatt, ch: BluetoothGattCharacteristic): Boolean {
+        g.setCharacteristicNotification(ch, true)
+        val cccd = ch.getDescriptor(SrmProtocol.CCCD) ?: return false
+        return if (Build.VERSION.SDK_INT >= 33) {
+            g.writeDescriptor(cccd, android.bluetooth.BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) ==
+                android.bluetooth.BluetoothStatusCodes.SUCCESS
+        } else {
+            @Suppress("DEPRECATION")
+            run {
+                cccd.value = android.bluetooth.BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                g.writeDescriptor(cccd)
+            }
+        }
+    }
+
+    /** Запись в характеристику OTA с ожиданием подтверждения стека. true = принято. */
+    suspend fun otaWrite(toData: Boolean, bytes: ByteArray): Boolean = writeLock.withLock {
+        val g = gatt ?: return@withLock false
+        val c = (if (toData) otaData else otaCtrl) ?: return@withLock false
+        val type = if (toData) BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+        var ok = false
+        var tries = 0
+        while (tries < 200) {
+            tries++
+            val done = CompletableDeferred<Int>()
+            pendingWrite = done
+            val started = if (Build.VERSION.SDK_INT >= 33) {
+                g.writeCharacteristic(c, bytes, type) == android.bluetooth.BluetoothStatusCodes.SUCCESS
+            } else {
+                @Suppress("DEPRECATION")
+                run { c.writeType = type; c.value = bytes; g.writeCharacteristic(c) }
+            }
+            if (started) {
+                val status = kotlinx.coroutines.withTimeoutOrNull(3000) { done.await() }
+                pendingWrite = null
+                ok = status == 0
+                break
+            }
+            pendingWrite = null
+            delay(10)   // стек занят предыдущей записью
+        }
+        ok
+    }
+
+    /** Для обновления прошивки: высокий приоритет соединения (быстрее передача). */
+    fun setFastLink(fast: Boolean) {
+        gatt?.requestConnectionPriority(
+            if (fast) BluetoothGatt.CONNECTION_PRIORITY_HIGH else BluetoothGatt.CONNECTION_PRIORITY_BALANCED,
+        )
+    }
+
     private val gattCallback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
             if (newState == BluetoothProfile.STATE_CONNECTED) {
-                g.requestMtu(64)
+                g.requestMtu(247)
             } else {
                 g.close()
                 gatt = null
                 cmdChar = null
+                otaCtrl = null
+                otaData = null
+                otaBusy = false
+                pendingWrite?.complete(-1)
                 _link.value = LinkState.IDLE
             }
         }
 
         override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
+            this@BleClient.mtu = mtu
             g.discoverServices()
         }
 
@@ -151,32 +243,35 @@ class BleClient(private val context: Context) {
                 return
             }
             cmdChar = cmd
-            g.setCharacteristicNotification(st, true)
-            val cccd = st.getDescriptor(SrmProtocol.CCCD)
-            if (cccd != null) {
-                if (Build.VERSION.SDK_INT >= 33) {
-                    g.writeDescriptor(cccd, android.bluetooth.BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
-                } else {
-                    @Suppress("DEPRECATION")
-                    run {
-                        cccd.value = android.bluetooth.BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-                        g.writeDescriptor(cccd)
-                    }
-                }
+            stateChar = st
+            otaCtrl = service.getCharacteristic(SrmProtocol.CHAR_OTA_CTRL)
+            otaData = service.getCharacteristic(SrmProtocol.CHAR_OTA_DATA)
+            // CCCD пишутся строго по одному: следующий в onDescriptorWrite
+            if (!enableNotify(g, st)) _link.value = LinkState.READY
+        }
+
+        override fun onDescriptorWrite(g: BluetoothGatt, d: android.bluetooth.BluetoothGattDescriptor, status: Int) {
+            val ctrl = otaCtrl
+            if (d.characteristic.uuid == SrmProtocol.CHAR_STATE && ctrl != null) {
+                if (enableNotify(g, ctrl)) return
             }
             _link.value = LinkState.READY
         }
 
+        override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
+            pendingWrite?.complete(status)
+        }
+
         // API 33+
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
-            SrmProtocol.parseState(value)?.let { _state.value = it }
+            route(c.uuid, value)
         }
 
         @Deprecated("API < 33")
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
             if (Build.VERSION.SDK_INT < 33) {
                 @Suppress("DEPRECATION")
-                SrmProtocol.parseState(c.value ?: return)?.let { _state.value = it }
+                route(c.uuid, c.value ?: return)
             }
         }
     }

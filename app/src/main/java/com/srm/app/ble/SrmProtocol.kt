@@ -9,6 +9,8 @@ object SrmProtocol {
     val SERVICE: UUID = UUID.fromString("6e5a0001-5352-4d00-a000-000000000001")
     val CHAR_COMMAND: UUID = UUID.fromString("6e5a0002-5352-4d00-a000-000000000001")
     val CHAR_STATE: UUID = UUID.fromString("6e5a0003-5352-4d00-a000-000000000001")
+    val CHAR_OTA_CTRL: UUID = UUID.fromString("6e5a0004-5352-4d00-a000-000000000001")
+    val CHAR_OTA_DATA: UUID = UUID.fromString("6e5a0005-5352-4d00-a000-000000000001")
     val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 
     const val CMD_SET = 0x01
@@ -34,6 +36,7 @@ object SrmProtocol {
         val vac = b.short.toInt()
         val weight = b.int
         val volt = b.short.toInt() and 0xFFFF
+        val fw = b.short.toInt() and 0xFFFF
         return DeviceState(
             opt1Top = flags and 1 != 0,
             opt2Bottom = flags and 2 != 0,
@@ -42,6 +45,7 @@ object SrmProtocol {
             vacuumKpa = vac / 10f,
             weightG = weight / 10f,
             supplyV = volt / 100f,
+            fwVersion = fw,
         )
     }
 }
@@ -54,6 +58,7 @@ data class DeviceState(
     val vacuumKpa: Float = 0f,
     val weightG: Float = 0f,
     val supplyV: Float = 0f,
+    val fwVersion: Int = 0,   // версия прошивки платы; 0 = старая прошивка без версии
 )
 
 /** Узлы машины, id совпадают с таблицей в протоколе. */
