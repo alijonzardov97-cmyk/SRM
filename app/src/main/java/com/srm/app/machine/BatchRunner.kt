@@ -310,17 +310,24 @@ class BatchRunner(
         modStage(i) { it.copy(status = StageStatus.DONE, done = seconds.toFloat()) }
     }
 
-    /** Реверс мотора по часовой на 1–2 оборота, чтобы мешалка отцепилась и осталась в стакане. */
+    /** Отвинчивание: плата сама вращает мешалку по часовой на заданное число оборотов (считает по сигналу FG). */
     private suspend fun unscrew(i: Int) {
         modStage(i) { it.copy(status = StageStatus.ACTIVE) }
         val st = settings()
         machine.stop(Node.MIXER)
         delay(500)   // полностью остановить перед сменой направления
-        machine.run(Node.MIXER, -st.unscrewSpeed)
-        timedWait(i, st.unscrewMs.toLong()) { machine.run(Node.MIXER, -settings().unscrewSpeed) }
-        machine.stop(Node.MIXER)
+        ble.send(SrmProtocol.command(SrmProtocol.CMD_MIX_TURNS, st.unscrewSpeed, st.unscrewTurns10))
+        delay(450)   // дать плате запустить задание и обновить состояние
+        val t0 = now()
+        while (!ble.state.value.turnDone) {
+            ensureLink()
+            delay(50)
+            val ms = now() - t0
+            modStage(i) { it.copy(done = (ms / 1000f).coerceAtMost(st.unscrewMs / 1000f)) }
+            if (ms > st.unscrewMs + 2000L) throw BatchError("Отвинчивание мешалки не завершилось")
+        }
         delay(300)
-        modStage(i) { it.copy(status = StageStatus.DONE, done = st.unscrewMs / 1000f) }
+        modStage(i) { it.copy(status = StageStatus.DONE, done = (now() - t0) / 1000f) }
     }
 
     private companion object {

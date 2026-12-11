@@ -64,7 +64,8 @@ data class Settings(
     val mixSeconds: Int = 300,          // первое перемешивание
     val dripSeconds: Int = 300,         // мешалка наверху, остатки стекают в стакан
     val mix2Seconds: Int = 120,         // второе перемешивание после компонента C
-    val unscrewMs: Int = 1500,          // реверс мешалки для отвинчивания (≈ 1–2 оборота, подбирается на столе)
+    val unscrewTurns10: Int = 15,       // отвинчивание: обороты ×10 (15 = 1,5 оборота), считает плата по FG
+    val unscrewMs: Int = 6000,          // лимит времени на отвинчивание, если FG молчит
     val unscrewSpeed: Int = 30,
     val descentSpeed: Int = 25,         // обороты мешалки при спуске к жидкости
     val mixSpeed: Int = 80,
