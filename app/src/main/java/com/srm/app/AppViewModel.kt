@@ -53,6 +53,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val settings: StateFlow<Settings> = _settings.asStateFlow()
 
     val updater = Updater(app)
+    val fw = com.srm.app.update.FirmwareUpdater(app, ble)
+    private var fwJob: kotlinx.coroutines.Job? = null
 
     val runner = BatchRunner(
         scope = viewModelScope, machine = machine,
@@ -93,7 +95,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         runner.reset()
     }
 
-    private val keepAlive = kotlinx.coroutines.flow.combine(runner.ui, service.ui) { b, sv -> b.active || sv.active }
+    private val keepAlive = kotlinx.coroutines.flow.combine(runner.ui, service.ui, fw.state) { b, sv, f ->
+        b.active || sv.active || f is com.srm.app.update.FwState.Downloading || f is com.srm.app.update.FwState.Uploading || f is com.srm.app.update.FwState.Finishing
+    }
 
     init {
         viewModelScope.launch {
@@ -183,6 +187,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _settings.update(f)
         store.saveSettings(_settings.value)
     }
+
+    fun checkFirmware() { viewModelScope.launch { fw.check() } }
+
+    /** Обновление прошивки платы: только когда прибор простаивает и нет тревоги. */
+    fun installFirmware(info: com.srm.app.update.FwInfo) {
+        if (runner.isActive || service.isActive || _alarm.value || fw.isBusy) return
+        machine.stopAll()
+        fwJob = viewModelScope.launch { fw.install(info) }
+    }
+
+    fun cancelFirmware() { fwJob?.cancel() }
 
     fun checkForUpdates() { viewModelScope.launch { updater.check() } }
 

@@ -4,17 +4,30 @@
 #include <Preferences.h>
 #include <NimBLEDevice.h>
 #include <esp_mac.h>
+#include <Update.h>
+#if __has_include("fw_version.h")
+#include "fw_version.h"   // создаётся сборкой на GitHub: номер прошивки для обновления по воздуху
+#endif
+#ifndef FW_VERSION
+#define FW_VERSION 1
+#endif
 #include "pins.h"
 
 static const char* SERVICE_UUID = "6e5a0001-5352-4d00-a000-000000000001";
 static const char* CMD_UUID     = "6e5a0002-5352-4d00-a000-000000000001";
 static const char* STATE_UUID   = "6e5a0003-5352-4d00-a000-000000000001";
+static const char* OTA_CTRL_UUID = "6e5a0004-5352-4d00-a000-000000000001";
+static const char* OTA_DATA_UUID = "6e5a0005-5352-4d00-a000-000000000001";
 
 enum Cmd : uint8_t { CMD_SET = 1, CMD_STOP = 2, CMD_STOP_ALL = 3, CMD_PING = 4, CMD_TARE = 5, CMD_ZERO_VAC = 6, CMD_CAL_SCALE = 7 };
 enum Node : uint8_t { N_PUMP_A = 1, N_PUMP_B, N_PUMP_C, N_AUGER, N_LIFT, N_MIXER, N_VIBRO, N_LED, N_VALVE };
 
 // объявлено выше всех функций: Arduino IDE сама вставляет прототипы перед первой функцией
 struct Packet { uint8_t cmd, node; int16_t value; };
+
+// Сообщение OTA из BLE-задачи в основной цикл (запись во флэш медленная, в обработчике BLE её делать нельзя)
+struct OtaMsg { uint8_t type; uint32_t a, b; uint16_t len; uint8_t d[240]; };
+enum OtaType : uint8_t { OTA_BEGIN = 1, OTA_DATA = 2, OTA_END = 3, OTA_ABORT = 4 };
 
 constexpr uint32_t WATCHDOG_MS = 1500;
 constexpr uint32_t STATE_PERIOD_MS = 200;
@@ -154,6 +167,7 @@ static float vacuumKpa = 0.0f;
 
 // ---------- Состояние выходов ----------
 static int speedOf[10] = {0};
+static bool otaActive = false;   // идёт обновление прошивки: выходы заблокированы
 static bool valveOpen = false;
 static uint32_t liftStartMs = 0;
 static bool error = false;
@@ -225,6 +239,8 @@ static QueueHandle_t cmdQueue;
 static volatile bool connected = false;
 static volatile bool disconnectFlag = false;
 static NimBLECharacteristic* stateChar = nullptr;
+static NimBLECharacteristic* otaCtrlChar = nullptr;
+static QueueHandle_t otaQueue;
 
 class ServerCb : public NimBLEServerCallbacks {
     void onConnect(NimBLEServer*, ble_gap_conn_desc*) override { connected = true; }
@@ -232,6 +248,31 @@ class ServerCb : public NimBLEServerCallbacks {
         connected = false;
         disconnectFlag = true;
         NimBLEDevice::startAdvertising();
+    }
+};
+class OtaCtrlCb : public NimBLECharacteristicCallbacks {
+    void onWrite(NimBLECharacteristic* c) override {
+        std::string v = c->getValue();
+        if (v.empty()) return;
+        OtaMsg m = {};
+        m.type = (uint8_t)v[0];
+        if (m.type == OTA_BEGIN && v.size() >= 9) {
+            memcpy(&m.a, v.data() + 1, 4);   // размер файла
+            memcpy(&m.b, v.data() + 5, 4);   // CRC32
+        }
+        xQueueSend(otaQueue, &m, 0);
+    }
+};
+class OtaDataCb : public NimBLECharacteristicCallbacks {
+    void onWrite(NimBLECharacteristic* c) override {
+        std::string v = c->getValue();
+        if (v.size() <= 4 || v.size() > 4 + sizeof(OtaMsg::d)) return;
+        OtaMsg m = {};
+        m.type = OTA_DATA;
+        memcpy(&m.a, v.data(), 4);           // смещение
+        m.len = (uint16_t)(v.size() - 4);
+        memcpy(m.d, v.data() + 4, m.len);
+        xQueueSend(otaQueue, &m, 0);         // если очередь полна, пакет теряется: приложение повторит с нужного смещения
     }
 };
 class CmdCb : public NimBLECharacteristicCallbacks {
@@ -252,6 +293,7 @@ static void handle(const Packet& p) {
     lastCmdMs = millis();
     switch (p.cmd) {
         case CMD_SET:
+            if (otaActive) break;   // во время обновления выходы заблокированы
             if (p.node >= N_PUMP_A && p.node <= N_VALVE) setNode(p.node, p.value);
             break;
         case CMD_STOP:
@@ -293,6 +335,7 @@ static void sendState() {
     int32_t w = (int32_t)lroundf(weightG * 10.0f);
     b[4] = w & 0xFF; b[5] = (w >> 8) & 0xFF; b[6] = (w >> 16) & 0xFF; b[7] = (w >> 24) & 0xFF;
     // b[8..9] напряжение питания: делителя на плате нет, остаётся 0
+    b[10] = FW_VERSION & 0xFF; b[11] = (FW_VERSION >> 8) & 0xFF;   // версия прошивки
     stateChar->setValue(b, sizeof(b));
     stateChar->notify();
 }
@@ -303,19 +346,104 @@ static void bleStart() {
     char name[16];
     snprintf(name, sizeof(name), "SRM-%02X%02X", mac[4], mac[5]);
     NimBLEDevice::init(name);
-    NimBLEDevice::setMTU(64);
+    NimBLEDevice::setMTU(247);
     NimBLEServer* server = NimBLEDevice::createServer();
     server->setCallbacks(new ServerCb());
     NimBLEService* svc = server->createService(SERVICE_UUID);
     NimBLECharacteristic* cmd = svc->createCharacteristic(CMD_UUID, NIMBLE_PROPERTY::WRITE_NR | NIMBLE_PROPERTY::WRITE);
     cmd->setCallbacks(new CmdCb());
     stateChar = svc->createCharacteristic(STATE_UUID, NIMBLE_PROPERTY::NOTIFY | NIMBLE_PROPERTY::READ);
+    otaCtrlChar = svc->createCharacteristic(OTA_CTRL_UUID, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::NOTIFY);
+    otaCtrlChar->setCallbacks(new OtaCtrlCb());
+    NimBLECharacteristic* otaData = svc->createCharacteristic(OTA_DATA_UUID, NIMBLE_PROPERTY::WRITE_NR | NIMBLE_PROPERTY::WRITE);
+    otaData->setCallbacks(new OtaDataCb());
     svc->start();
     NimBLEAdvertising* adv = NimBLEDevice::getAdvertising();
     adv->addServiceUUID(SERVICE_UUID);   // приложение ищет плату по UUID сервиса
     adv->setScanResponse(true);
     adv->start();
     Serial.printf("BLE: %s\n", name);
+}
+
+
+// ---------- Обновление прошивки по воздуху ----------
+// Протокол: docs/PROTOCOL.md, раздел «Обновление прошивки». Целостность: CRC32 всего файла.
+static uint32_t otaSize = 0, otaCrcExpected = 0, otaCrc = 0xFFFFFFFF, otaReceived = 0, otaLastAck = 0, otaLastChunkMs = 0, otaLastNack = 0;
+
+static uint32_t crc32Update(uint32_t crc, const uint8_t* d, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        crc ^= d[i];
+        for (int k = 0; k < 8; k++) crc = (crc >> 1) ^ (0xEDB88320u & (-(int32_t)(crc & 1)));
+    }
+    return crc;
+}
+
+static void otaNotify(uint8_t type, uint32_t value) {
+    if (!connected || !otaCtrlChar) return;
+    uint8_t b[5] = {type, (uint8_t)value, (uint8_t)(value >> 8), (uint8_t)(value >> 16), (uint8_t)(value >> 24)};
+    otaCtrlChar->setValue(b, sizeof(b));
+    otaCtrlChar->notify();
+}
+
+static void otaAbort() {
+    if (otaActive) Update.abort();
+    otaActive = false;
+}
+
+static bool outputsIdle() {
+    for (uint8_t n = N_PUMP_A; n <= N_VALVE; n++) if (n != N_LED && speedOf[n] != 0) return false;
+    return !valveOpen;
+}
+
+static void otaProcess() {
+    OtaMsg m;
+    while (xQueueReceive(otaQueue, &m, 0) == pdTRUE) {
+        switch (m.type) {
+            case OTA_BEGIN:
+                otaAbort();
+                if (!outputsIdle()) { otaNotify(0x81, 1); break; }               // прибор занят
+                if (m.a < 100000 || !Update.begin(m.a)) { otaNotify(0x81, 2); break; }  // не помещается / не стартовал
+                stopAll();
+                otaActive = true;
+                otaSize = m.a; otaCrcExpected = m.b; otaCrc = 0xFFFFFFFF;
+                otaReceived = 0; otaLastAck = 0; otaLastChunkMs = millis();
+                otaNotify(0x81, 0);
+                break;
+            case OTA_DATA:
+                if (!otaActive) break;
+                otaLastChunkMs = millis();
+                if (m.a != otaReceived) {
+                    if (millis() - otaLastNack > 100) { otaLastNack = millis(); otaNotify(0x91, otaReceived); }
+                    break;
+                }
+                if (otaReceived + m.len > otaSize || Update.write(m.d, m.len) != m.len) {
+                    otaAbort();
+                    otaNotify(0x83, 3);
+                    break;
+                }
+                otaCrc = crc32Update(otaCrc, m.d, m.len);
+                otaReceived += m.len;
+                if (otaReceived - otaLastAck >= 2048 || otaReceived == otaSize) {
+                    otaLastAck = otaReceived;
+                    otaNotify(0x90, otaReceived);
+                }
+                break;
+            case OTA_END:
+                if (!otaActive) { otaNotify(0x82, 6); break; }
+                if (otaReceived != otaSize) { otaAbort(); otaNotify(0x82, 4); break; }
+                if ((otaCrc ^ 0xFFFFFFFF) != otaCrcExpected) { otaAbort(); otaNotify(0x82, 5); break; }
+                if (!Update.end(true)) { otaActive = false; otaNotify(0x82, 7); break; }
+                otaActive = false;
+                otaNotify(0x82, 0);
+                delay(500);
+                ESP.restart();
+                break;
+            case OTA_ABORT:
+                otaAbort();
+                break;
+        }
+    }
+    if (otaActive && millis() - otaLastChunkMs > 15000) otaAbort();   // приложение замолчало
 }
 
 // ---------- setup / loop ----------
@@ -348,6 +476,7 @@ void setup() {
     if (vacZeroMv == 0.0f) vacZeroMv = pressureMv();   // пока не задан ноль: текущее давление считается атмосферным
 
     cmdQueue = xQueueCreate(16, sizeof(Packet));
+    otaQueue = xQueueCreate(40, sizeof(OtaMsg));
     bleStart();
     lastCmdMs = millis();
 }
@@ -361,9 +490,12 @@ void loop() {
     Packet p;
     while (xQueueReceive(cmdQueue, &p, 0) == pdTRUE) handle(p);
 
+    otaProcess();
+
     // 2. разрыв связи: сразу всё стоп и клапан закрыт (клапан закрывается и при STOP_ALL по протоколу)
     if (disconnectFlag) {
         disconnectFlag = false;
+        otaAbort();
         stopAll();
     }
 

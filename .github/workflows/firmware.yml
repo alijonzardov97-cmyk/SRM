@@ -8,6 +8,9 @@ on:
     paths: ['firmware/**']
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -25,9 +28,32 @@ jobs:
           arduino-cli core update-index
           arduino-cli core install esp32:esp32@${{ matrix.core }}
           arduino-cli lib install "NimBLE-Arduino@1.4.3"
+      - name: Firmware version
+        run: echo "#define FW_VERSION ${{ github.run_number }}" > firmware/SRM/fw_version.h
       - name: Compile
         run: arduino-cli compile --fqbn esp32:esp32:esp32 --output-dir out firmware/SRM
       - uses: actions/upload-artifact@v4
         with:
           name: srm-firmware-core-${{ matrix.core }}
           path: out/*.bin
+
+  release:
+    # прошивка для обновления по воздуху из приложения: релиз fw-<номер>, помечен как pre-release,
+    # чтобы не мешать проверке обновлений самого приложения (releases/latest)
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: srm-firmware-core-3.1.3
+          path: out
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp out/SRM.ino.bin firmware.bin
+          gh release create "fw-${{ github.run_number }}" firmware.bin \
+            --repo "${{ github.repository }}" --prerelease \
+            --title "Прошивка ${{ github.run_number }}" \
+            --notes "Прошивка ESP32 для обновления по воздуху из приложения SRM."
