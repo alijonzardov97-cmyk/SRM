@@ -55,7 +55,7 @@ fun DosingScreen(vm: AppViewModel) {
                     val cur = ui.stages.firstOrNull { it.status == StageStatus.ACTIVE }
                     if (cur != null) {
                         Text(cur.title, color = SrmColors.Text, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                        if (cur.isMix) Text("${cur.done.toInt()} / ${cur.target.toInt()} с", color = SrmColors.Accent, fontSize = 15.sp)
+                        if (cur.isMix) Text(if (cur.target >= 60f) "${cur.done.toInt()} / ${cur.target.toInt()} с" else "${fmt1(cur.done)} / ${fmt1(cur.target)} с", color = SrmColors.Accent, fontSize = 15.sp)
                         else Text("${fmt1(cur.done)} / ${fmt1(cur.target)} г", color = SrmColors.Accent, fontSize = 15.sp)
                     } else if (ui.finished) {
                         Text("Готово", color = SrmColors.Ok, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
@@ -76,8 +76,8 @@ fun DosingScreen(vm: AppViewModel) {
                         modifier = Modifier.padding(start = 10.dp).weight(1f))
                     Text(
                         when {
-                            s.isMix && s.status == StageStatus.PENDING -> "${s.target.toInt() / 60} мин"
-                            s.isMix -> "${s.done.toInt()} / ${s.target.toInt()} с"
+                            s.isMix && s.status == StageStatus.PENDING -> if (s.target >= 60f) "${(s.target / 60f).toInt()} мин" else "${fmt1(s.target)} с"
+                            s.isMix -> if (s.target >= 60f) "${s.done.toInt()} / ${s.target.toInt()} с" else "${fmt1(s.done)} / ${fmt1(s.target)} с"
                             s.status == StageStatus.PENDING -> "цель ${fmtG(s.target)}"
                             else -> "${fmt1(s.done)} / ${fmtG(s.target)}"
                         },

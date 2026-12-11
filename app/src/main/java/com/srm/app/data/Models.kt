@@ -61,7 +61,12 @@ data class Settings(
     val capB: Float = 500f,
     val capC: Float = 500f,
     val capBase: Float = 1500f,
-    val mixSeconds: Int = 180,
+    val mixSeconds: Int = 300,          // первое перемешивание
+    val dripSeconds: Int = 300,         // мешалка наверху, остатки стекают в стакан
+    val mix2Seconds: Int = 120,         // второе перемешивание после компонента C
+    val unscrewMs: Int = 1500,          // реверс мешалки для отвинчивания (≈ 1–2 оборота, подбирается на столе)
+    val unscrewSpeed: Int = 30,
+    val descentSpeed: Int = 25,         // обороты мешалки при спуске к жидкости
     val mixSpeed: Int = 80,
     val slowPercent: Int = 35,
     val stallSeconds: Int = 6,
