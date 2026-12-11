@@ -26,7 +26,9 @@ import androidx.compose.ui.unit.sp
 import com.srm.app.AppViewModel
 import com.srm.app.data.Settings
 import com.srm.app.update.GITHUB_REPO
+import com.srm.app.update.FwState
 import com.srm.app.update.UpdateState
+import com.srm.app.ble.LinkState
 
 @Composable
 fun DevScreen(vm: AppViewModel) {
@@ -35,6 +37,10 @@ fun DevScreen(vm: AppViewModel) {
     val up by vm.updater.state.collectAsState()
     val st by vm.ble.state.collectAsState()
     val demo by vm.ble.demo.collectAsState()
+    val fwState by vm.fw.state.collectAsState()
+    val link by vm.ble.link.collectAsState()
+    val batch by vm.runner.ui.collectAsState()
+    val alarm by vm.alarm.collectAsState()
     val repoUrl = "https://github.com/$GITHUB_REPO"
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
@@ -92,6 +98,48 @@ fun DevScreen(vm: AppViewModel) {
                         Text("Обновить", fontWeight = FontWeight.Bold)
                     }
                 }
+            }
+        }
+
+        GlassCard {
+            Text("Прошивка прибора", color = SrmColors.Muted, fontSize = 13.sp)
+            Text(
+                when {
+                    demo -> "В демо-режиме недоступно"
+                    link != LinkState.READY -> "Подключитесь к прибору"
+                    !vm.ble.otaSupported -> "Прошивка платы не умеет обновляться по воздуху: один раз прошейте по USB"
+                    st.fwVersion == 0 -> "На плате прошивка без номера версии"
+                    else -> "Версия прошивки платы: ${st.fwVersion}"
+                },
+                color = SrmColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                when (val f = fwState) {
+                    FwState.Idle -> "Нажмите «Проверить»"
+                    FwState.Checking -> "Проверяю GitHub…"
+                    FwState.UpToDate -> "Установлена последняя прошивка"
+                    is FwState.Available -> "Доступна прошивка ${f.info.version}"
+                    is FwState.Downloading -> "Скачивание ${f.percent} %"
+                    is FwState.Uploading -> "Передача на плату ${f.percent} %. Не выключайте прибор и не закрывайте приложение"
+                    FwState.Finishing -> "Проверка контрольной суммы и переключение…"
+                    FwState.Done -> "Готово: плата перезагружается, подключитесь к ней снова"
+                    is FwState.Failed -> f.message
+                },
+                color = if (fwState is FwState.Failed) SrmColors.Danger else SrmColors.Text, fontSize = 14.sp,
+            )
+            val busy = fwState is FwState.Downloading || fwState is FwState.Uploading || fwState is FwState.Finishing
+            val canInstall = link == LinkState.READY && vm.ble.otaSupported && !demo && !batch.active && !alarm
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { vm.checkFirmware() }, enabled = !busy && fwState !is FwState.Checking) {
+                    Text("Проверить", color = SrmColors.Text)
+                }
+                (fwState as? FwState.Available)?.let { a ->
+                    Button(
+                        onClick = { vm.installFirmware(a.info) }, enabled = canInstall,
+                        colors = ButtonDefaults.buttonColors(SrmColors.Accent, SrmColors.Ink),
+                    ) { Text("Обновить", fontWeight = FontWeight.Bold) }
+                }
+                if (busy) OutlinedButton(onClick = { vm.cancelFirmware() }) { Text("Отмена", color = SrmColors.Danger) }
             }
         }
 
