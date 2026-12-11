@@ -19,6 +19,19 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.clipRect
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
@@ -43,6 +56,18 @@ import com.srm.app.machine.StageStatus
 fun DosingScreen(vm: AppViewModel) {
     val ui by vm.runner.ui.collectAsState()
     val st by vm.ble.state.collectAsState()
+    val (mixP, mixRunning) = mixProgress(ui.stages)
+    var phase by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(mixRunning && !ui.paused) {
+        if (mixRunning && !ui.paused) {
+            var last = withFrameNanos { it }
+            while (true) {
+                val now = withFrameNanos { it }
+                phase += (now - last) / 1e9f
+                last = now
+            }
+        }
+    }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -50,7 +75,7 @@ fun DosingScreen(vm: AppViewModel) {
 
         GlassCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Cup(ui.stages.filter { !it.isMix }.map { it.color to it.done })
+                Cup(ui.stages.filter { !it.isMix }.map { it.color to it.done }, mixP, phase, mixRunning)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     val cur = ui.stages.firstOrNull { it.status == StageStatus.ACTIVE }
                     if (cur != null) {
@@ -111,8 +136,29 @@ fun DosingScreen(vm: AppViewModel) {
     }
 }
 
+/** Прогресс перемешивания 0…1 для анимации цвета: одно перемешивание = 0…1; два (с компонентом C) = 0…0,75 и 0,75…1. */
+private fun mixProgress(stages: List<com.srm.app.machine.StageUi>): Pair<Float, Boolean> {
+    val mixes = stages.filter { it.isMix && it.title.startsWith("Перемешивание") }
+    var p = 0f
+    var running = false
+    mixes.forEachIndexed { i, st ->
+        val lo = if (mixes.size == 1 || i == 0) 0f else 0.75f
+        val hi = if (mixes.size == 1) 1f else if (i == 0) 0.75f else 1f
+        val f = when (st.status) {
+            StageStatus.DONE -> 1f
+            StageStatus.ACTIVE -> (st.done / st.target.coerceAtLeast(1f)).coerceIn(0f, 1f)
+            else -> 0f
+        }
+        if (st.status != StageStatus.PENDING) p = lo + (hi - lo) * f
+        if (st.status == StageStatus.ACTIVE) running = true
+    }
+    return p to running
+}
+
+private val MixOrange = Color(0xFFFF8F33)
+
 @Composable
-private fun Cup(layers: List<Pair<Color, Float>>) {
+private fun Cup(layers: List<Pair<Color, Float>>, mixP: Float, phase: Float, blade: Boolean) {
     Canvas(Modifier.size(width = 110.dp, height = 140.dp)) {
         val w = size.width
         val h = size.height
@@ -121,6 +167,8 @@ private fun Cup(layers: List<Pair<Color, Float>>) {
         val cup = Path().apply {
             moveTo(topL, top); lineTo(topR, top); lineTo(botR, bottom); lineTo(botL, bottom); close()
         }
+        val fillFrac = layers.sumOf { it.second.toDouble() }.toFloat().div(100f).coerceIn(0f, 1f)
+        val fillTop = bottom - (bottom - top) * fillFrac
         clipPath(cup) {
             drawRect(Color.White.copy(alpha = 0.06f), Offset(0f, top), Size(w, bottom - top))
             var y = bottom
@@ -131,6 +179,37 @@ private fun Cup(layers: List<Pair<Color, Float>>) {
                     y -= lh
                 }
             }
+            if (mixP > 0f && fillFrac > 0f) {
+                clipRect(top = fillTop) {
+                    val cx = w / 2f
+                    val cy = (fillTop + bottom) / 2f
+                    val halfH = (bottom - fillTop) / 2f
+                    val palette = (layers.map { it.first }.ifEmpty { listOf(Color.White) }) + Color.White
+                    // цветные разводы кружатся и по мере перемешивания стягиваются и становятся оранжевыми
+                    for (i in 0 until 8) {
+                        val dir = if (i % 2 == 0) 1f else -1f
+                        val ang = i * 2f * PI.toFloat() / 8f + phase * dir * (1.1f + 0.3f * (i % 3)) * (1f - 0.6f * mixP)
+                        val rx = w * (0.22f + 0.07f * (i % 3)) * (1f - 0.7f * mixP)
+                        val ry = halfH * (0.55f + 0.1f * (i % 2)) * (1f - 0.7f * mixP)
+                        val c = Offset(cx + rx * cos(ang), cy + ry * sin(ang))
+                        val q = ((mixP - 0.08f * (i % 4)) * 1.4f).coerceIn(0f, 1f)
+                        val col = lerp(palette[i % palette.size], MixOrange, q)
+                        val rad = w * (0.20f + 0.10f * mixP + 0.02f * (i % 3))
+                        drawCircle(
+                            brush = Brush.radialGradient(listOf(col.copy(alpha = 0.9f), col.copy(alpha = 0f)), center = c, radius = rad),
+                            radius = rad, center = c,
+                        )
+                    }
+                    val u = ((mixP - 0.7f) / 0.3f).coerceIn(0f, 1f)
+                    if (u > 0f) drawRect(MixOrange.copy(alpha = u * u * (3f - 2f * u)), Offset(0f, fillTop), Size(w, bottom - fillTop))
+                }
+            }
+        }
+        if (blade) {
+            val cx = w / 2f
+            drawLine(Color.White.copy(alpha = 0.8f), Offset(cx, 0f), Offset(cx, bottom - 12f), strokeWidth = 4f, cap = StrokeCap.Round)
+            val half = w * 0.26f * abs(cos(phase * 4f)) + 4f
+            drawLine(Color.White.copy(alpha = 0.85f), Offset(cx - half, bottom - 12f), Offset(cx + half, bottom - 12f), strokeWidth = 6f, cap = StrokeCap.Round)
         }
         drawPath(cup, Color.White.copy(alpha = 0.55f), style = Stroke(width = 3f))
     }
