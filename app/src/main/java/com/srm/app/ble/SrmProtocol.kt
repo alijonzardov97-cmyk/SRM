@@ -20,6 +20,9 @@ object SrmProtocol {
     const val CMD_TARE = 0x05          // обнулить весы
     const val CMD_ZERO_VACUUM = 0x06   // принять текущее давление за 0 кПа
     const val CMD_MIX_TURNS = 0x09     // node = скорость %, value = обороты ×10 по часовой (отвинчивание), считает плата по FG
+    const val CMD_MIX_PARK = 0x0A      // node = скорость %: повернуть мешалку против часовой до нулевого угла
+    const val CMD_MIX_ZERO = 0x0B      // принять текущий угол мешалки за ноль
+    const val CMD_FG_CAL = 0x0C        // value = импульсов FG на оборот выходного вала ×10 (хранится на плате)
     const val CMD_LOCK = 0x08          // value 1 = заблокировать сенсорные кнопки на приборе (держится 1,5 с, повторять), 0 = снять
     const val CMD_CAL_SCALE = 0x07     // value = масса эталона в граммах на весах
 
@@ -40,6 +43,11 @@ object SrmProtocol {
         val volt = b.short.toInt() and 0xFFFF
         val fw = b.short.toInt() and 0xFFFF
         val rpm = if (data.size >= 14) b.short.toInt() and 0xFFFF else 0
+        val ext = data.size >= 21
+        val pulses = if (ext) b.short.toInt() and 0xFFFF else 0
+        val angle = if (ext) b.short.toInt() and 0xFFFF else 0
+        val flags2 = if (ext) b.get().toInt() and 0xFF else 0
+        val ppr = if (ext) b.short.toInt() and 0xFFFF else 0
         return DeviceState(
             opt1Top = flags and 1 != 0,
             opt2Bottom = flags and 2 != 0,
@@ -54,6 +62,12 @@ object SrmProtocol {
             turnDone = flags and 32 != 0,
             mixerFault = flags and 64 != 0,
             liftFault = flags and 128 != 0,
+            fgPulses = pulses,
+            mixerAngleDeg = angle / 10f,
+            zeroValid = flags2 and 1 != 0,
+            parkBusy = flags2 and 2 != 0,
+            parkDone = flags2 and 4 != 0,
+            fgPpr = ppr / 10f,
         )
     }
 }
@@ -70,6 +84,12 @@ data class DeviceState(
     val turnBusy: Boolean = false, // идёт отвинчивание «N оборотов»
     val mixerFault: Boolean = false, // мешалка не вращается (заклинила или нет сигнала FG)
     val liftFault: Boolean = false,  // подъёмник не дошёл до концевика
+    val fgPulses: Int = 0,          // счётчик импульсов FG, младшие 16 бит
+    val mixerAngleDeg: Float = 0f,  // угол мешалки внутри оборота от нуля, градусы
+    val zeroValid: Boolean = false, // ноль задан (кнопкой «вверх» с нижней точки)
+    val parkBusy: Boolean = false,
+    val parkDone: Boolean = false,
+    val fgPpr: Float = 0f,          // импульсов FG на оборот выходного вала, из платы
     val turnDone: Boolean = false, // последнее отвинчивание завершено
     val fwVersion: Int = 0,   // версия прошивки платы; 0 = старая прошивка без версии
 )
