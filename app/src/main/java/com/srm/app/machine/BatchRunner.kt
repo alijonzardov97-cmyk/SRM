@@ -295,8 +295,8 @@ class BatchRunner(
     }
 
     /** Ожидание заданное время с поддержкой паузы; onResume вызывается после снятия паузы (например, снова включить мешалку). */
-    private suspend fun timedWait(i: Int, totalMs: Long, onResume: () -> Unit) {
-        var elapsedMs = 0L
+    private suspend fun timedWait(i: Int, totalMs: Long, offsetMs: Long = 0L, onResume: () -> Unit) {
+        var elapsedMs = offsetMs
         while (elapsedMs < totalMs) {
             ensureLink()
             if (paused) {
@@ -310,14 +310,22 @@ class BatchRunner(
         }
     }
 
-    /** Мешалка идёт вниз на малых оборотах (порошок не мешает спуску), затем перемешивает против часовой стрелки. */
+    /**
+     * Мешалка идёт вниз НЕ вращаясь (вращаясь, она задевает механизм везде, кроме нижнего положения).
+     * Внизу вращение включается против часовой: сначала на малых оборотах, потом на рабочих. Вращение по часовой её отвинтило бы.
+     */
     private suspend fun mixPhase(i: Int, seconds: Int) {
         modStage(i) { it.copy(status = StageStatus.ACTIVE) }
         val st = settings()
-        machine.run(Node.MIXER, st.descentSpeed)
-        liftTo(-1, st.descentSpeed)
+        machine.stop(Node.MIXER)
+        liftTo(-1)
+        val startMs = minOf(st.startSeconds, seconds) * 1000L
+        if (startMs > 0) {
+            machine.run(Node.MIXER, st.descentSpeed)
+            timedWait(i, startMs) { machine.run(Node.MIXER, settings().descentSpeed) }
+        }
         machine.run(Node.MIXER, st.mixSpeed)
-        timedWait(i, seconds * 1000L) { machine.run(Node.MIXER, settings().mixSpeed) }
+        timedWait(i, seconds * 1000L, startMs) { machine.run(Node.MIXER, settings().mixSpeed) }
         machine.stop(Node.MIXER)
         modStage(i) { it.copy(status = StageStatus.DONE, done = seconds.toFloat()) }
     }
