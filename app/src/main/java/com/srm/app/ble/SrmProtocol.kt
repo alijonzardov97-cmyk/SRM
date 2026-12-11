@@ -52,6 +52,8 @@ object SrmProtocol {
             mixerRpm = rpm,
             turnBusy = flags and 16 != 0,
             turnDone = flags and 32 != 0,
+            mixerFault = flags and 64 != 0,
+            liftFault = flags and 128 != 0,
         )
     }
 }
@@ -66,6 +68,8 @@ data class DeviceState(
     val supplyV: Float = 0f,
     val mixerRpm: Int = 0,        // обороты мешалки по FG, об/мин
     val turnBusy: Boolean = false, // идёт отвинчивание «N оборотов»
+    val mixerFault: Boolean = false, // мешалка не вращается (заклинила или нет сигнала FG)
+    val liftFault: Boolean = false,  // подъёмник не дошёл до концевика
     val turnDone: Boolean = false, // последнее отвинчивание завершено
     val fwVersion: Int = 0,   // версия прошивки платы; 0 = старая прошивка без версии
 )

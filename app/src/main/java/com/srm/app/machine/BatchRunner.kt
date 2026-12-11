@@ -140,7 +140,10 @@ class BatchRunner(
 
     private fun ensureLink() {
         if (ble.link.value != LinkState.READY) throw BatchError("Связь потеряна. Плата остановила узлы")
-        if (ble.state.value.error) throw BatchError("Плата сообщает об ошибке")
+        val st = ble.state.value
+        if (st.mixerFault) throw BatchError("Мешалка не вращается: заклинило или нет сигнала оборотов. Проверьте стакан и мешалку")
+        if (st.liftFault) throw BatchError("Подъёмник не дошёл до концевика за 30 с")
+        if (st.error) throw BatchError("Плата сообщает об ошибке")
     }
 
     private fun modStage(i: Int, f: (StageUi) -> StageUi) =
