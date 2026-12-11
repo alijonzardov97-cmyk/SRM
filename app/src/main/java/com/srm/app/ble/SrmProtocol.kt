@@ -19,6 +19,7 @@ object SrmProtocol {
     const val CMD_PING = 0x04
     const val CMD_TARE = 0x05          // обнулить весы
     const val CMD_ZERO_VACUUM = 0x06   // принять текущее давление за 0 кПа
+    const val CMD_MIX_TURNS = 0x09     // node = скорость %, value = обороты ×10 по часовой (отвинчивание), считает плата по FG
     const val CMD_LOCK = 0x08          // value 1 = заблокировать сенсорные кнопки на приборе (держится 1,5 с, повторять), 0 = снять
     const val CMD_CAL_SCALE = 0x07     // value = масса эталона в граммах на весах
 
@@ -38,6 +39,7 @@ object SrmProtocol {
         val weight = b.int
         val volt = b.short.toInt() and 0xFFFF
         val fw = b.short.toInt() and 0xFFFF
+        val rpm = if (data.size >= 14) b.short.toInt() and 0xFFFF else 0
         return DeviceState(
             opt1Top = flags and 1 != 0,
             opt2Bottom = flags and 2 != 0,
@@ -47,6 +49,9 @@ object SrmProtocol {
             weightG = weight / 10f,
             supplyV = volt / 100f,
             fwVersion = fw,
+            mixerRpm = rpm,
+            turnBusy = flags and 16 != 0,
+            turnDone = flags and 32 != 0,
         )
     }
 }
@@ -59,6 +64,9 @@ data class DeviceState(
     val vacuumKpa: Float = 0f,
     val weightG: Float = 0f,
     val supplyV: Float = 0f,
+    val mixerRpm: Int = 0,        // обороты мешалки по FG, об/мин
+    val turnBusy: Boolean = false, // идёт отвинчивание «N оборотов»
+    val turnDone: Boolean = false, // последнее отвинчивание завершено
     val fwVersion: Int = 0,   // версия прошивки платы; 0 = старая прошивка без версии
 )
 

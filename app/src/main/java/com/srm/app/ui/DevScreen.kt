@@ -55,7 +55,7 @@ fun DevScreen(vm: AppViewModel) {
                 Text("github.com/$GITHUB_REPO", color = SrmColors.Accent, fontSize = 14.sp)
             }
             Text("Версия приложения ${vm.updater.currentName} (сборка ${vm.updater.currentCode})", color = SrmColors.Text, fontSize = 13.sp)
-            Text("Протокол платы: 1" + if (st.supplyV > 0f) " · питание ${fmt1(st.supplyV)} В" else "", color = SrmColors.Text, fontSize = 13.sp)
+            Text("Протокол платы: 1" + (if (st.supplyV > 0f) " · питание ${fmt1(st.supplyV)} В" else "") + (if (st.mixerRpm > 0) " · мешалка ${st.mixerRpm} об/мин" else ""), color = SrmColors.Text, fontSize = 13.sp)
         }
 
         GlassCard {
@@ -156,7 +156,8 @@ fun DevScreen(vm: AppViewModel) {
             Stepper("Перемешивание 1, с", s.mixSeconds, 10, 10..3600) { v -> vm.updateSettings { it.copy(mixSeconds = v) } }
             Stepper("Стекание остатков (мешалка наверху), с", s.dripSeconds, 10, 0..3600) { v -> vm.updateSettings { it.copy(dripSeconds = v) } }
             Stepper("Перемешивание 2 (после C), с", s.mix2Seconds, 10, 10..3600) { v -> vm.updateSettings { it.copy(mix2Seconds = v) } }
-            Stepper("Отвинчивание мешалки, мс", s.unscrewMs, 100, 200..5000) { v -> vm.updateSettings { it.copy(unscrewMs = v) } }
+            Stepper("Отвинчивание мешалки, 0,1 оборота", s.unscrewTurns10, 1, 3..60) { v -> vm.updateSettings { it.copy(unscrewTurns10 = v) } }
+            Stepper("Лимит времени отвинчивания, мс", s.unscrewMs, 500, 1000..10000) { v -> vm.updateSettings { it.copy(unscrewMs = v) } }
             Stepper("Скорость отвинчивания, %", s.unscrewSpeed, 5, 10..60) { v -> vm.updateSettings { it.copy(unscrewSpeed = v) } }
             Stepper("Скорость мешалки при спуске, %", s.descentSpeed, 5, 5..60) { v -> vm.updateSettings { it.copy(descentSpeed = v) } }
             Stepper("Скорость мешалки, %", s.mixSpeed, 5, 10..100) { v -> vm.updateSettings { it.copy(mixSpeed = v) } }

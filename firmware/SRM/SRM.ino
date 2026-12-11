@@ -19,7 +19,7 @@ static const char* STATE_UUID   = "6e5a0003-5352-4d00-a000-000000000001";
 static const char* OTA_CTRL_UUID = "6e5a0004-5352-4d00-a000-000000000001";
 static const char* OTA_DATA_UUID = "6e5a0005-5352-4d00-a000-000000000001";
 
-enum Cmd : uint8_t { CMD_SET = 1, CMD_STOP = 2, CMD_STOP_ALL = 3, CMD_PING = 4, CMD_TARE = 5, CMD_ZERO_VAC = 6, CMD_CAL_SCALE = 7, CMD_LOCK = 8 };
+enum Cmd : uint8_t { CMD_SET = 1, CMD_STOP = 2, CMD_STOP_ALL = 3, CMD_PING = 4, CMD_TARE = 5, CMD_ZERO_VAC = 6, CMD_CAL_SCALE = 7, CMD_LOCK = 8, CMD_MIX_TURNS = 9 };
 enum Node : uint8_t { N_PUMP_A = 1, N_PUMP_B, N_PUMP_C, N_AUGER, N_LIFT, N_MIXER, N_VIBRO, N_LED, N_VALVE };
 
 // объявлено выше всех функций: Arduino IDE сама вставляет прототипы перед первой функцией
@@ -167,6 +167,20 @@ static float vacuumKpa = 0.0f;
 
 // ---------- Состояние выходов ----------
 static int speedOf[10] = {0};
+// ---------- Обороты мешалки (FG) ----------
+static volatile uint32_t fgPulses = 0;
+static volatile uint32_t fgLastUs = 0;
+static void IRAM_ATTR fgIsr() {
+    uint32_t t = micros();
+    if (t - fgLastUs >= FG_MIN_US) { fgPulses++; fgLastUs = t; }
+}
+static uint16_t mixRpm = 0;
+static uint32_t rpmLastMs = 0, rpmLastPulses = 0;
+static uint32_t mixMoveMs = 0;               // последний момент, когда мотор вращался (или был запущен)
+static bool mixerFault = false;              // заклинило / нет сигнала FG
+static bool liftFault = false;               // подъём не дошёл до концевика
+static bool turnJob = false, turnDone = false;
+static uint32_t turnStartPulses = 0, turnTargetPulses = 0, turnStartMs = 0;
 static bool mixCw = false;
 static bool localLift = false;      // подъём запущен кнопкой на приборе, а не по BLE
 static uint32_t lockUntil = 0;      // сенсорные кнопки заблокированы приложением до этого момента
@@ -186,6 +200,7 @@ static void setValve(bool open) {
 static void stopNode(uint8_t n) {
     speedOf[n] = 0;
     if (n == N_LIFT) localLift = false;
+    if (n == N_MIXER) mixRpm = mixRpm;   // обороты пересчитываются в loop()
     switch (n) {
         case N_PUMP_A: motor(CH_PUMP_A, 0); break;
         case N_PUMP_B: motor(CH_PUMP_B, 0); break;
@@ -199,6 +214,9 @@ static void stopNode(uint8_t n) {
     }
 }
 static void stopAll() {
+    turnJob = false;
+    mixerFault = false;
+    liftFault = false;
     for (uint8_t n = N_PUMP_A; n <= N_VALVE; n++) stopNode(n);
     pcaAllOff();
 }
@@ -226,6 +244,7 @@ static void setNode(uint8_t n, int v) {
                 delay(300);
             }
             mixCw = cw;
+            if (speedOf[n] == 0 && sp != 0) mixMoveMs = millis();
             digitalWrite(PIN_MIX_DIR, cw ? !MIX_DIR_LEVEL : MIX_DIR_LEVEL);
             speedOf[n] = sp;
             ledcPercent(LEDC_MIX, abs(sp));
@@ -305,6 +324,19 @@ static uint32_t lastCmdMs = 0;
 static void handle(const Packet& p) {
     lastCmdMs = millis();
     switch (p.cmd) {
+        case CMD_MIX_TURNS: {
+            // node = скорость %, value = число оборотов ×10; вращение по часовой (отвинчивание). Прошивка сама считает обороты по FG.
+            if (otaActive || p.value <= 0) break;
+            int sp = constrain((int)p.node, 5, 100);
+            if (speedOf[N_MIXER] != 0) { stopNode(N_MIXER); delay(300); }
+            turnTargetPulses = (uint32_t)lroundf(p.value / 10.0f * FG_PULSES_PER_REV);
+            turnStartPulses = fgPulses;
+            turnStartMs = millis();
+            turnDone = false;
+            turnJob = true;
+            setNode(N_MIXER, -sp);
+            break;
+        }
         case CMD_LOCK:
             lockUntil = p.value ? millis() + 1500 : 0;
             break;
@@ -344,15 +376,16 @@ static void handle(const Packet& p) {
 
 static void sendState() {
     if (!connected || !stateChar) return;
-    uint8_t b[12] = {0};
+    uint8_t b[14] = {0};
     b[0] = 1;
-    b[1] = (optTop() ? 1 : 0) | (optBottom() ? 2 : 0) | (valveOpen ? 4 : 0) | (error ? 8 : 0);
+    b[1] = (optTop() ? 1 : 0) | (optBottom() ? 2 : 0) | (valveOpen ? 4 : 0) | (error ? 8 : 0) | (turnJob ? 16 : 0) | (turnDone ? 32 : 0);
     int16_t vac = (int16_t)lroundf(vacuumKpa * 10.0f);
     b[2] = vac & 0xFF; b[3] = (vac >> 8) & 0xFF;
     int32_t w = (int32_t)lroundf(weightG * 10.0f);
     b[4] = w & 0xFF; b[5] = (w >> 8) & 0xFF; b[6] = (w >> 16) & 0xFF; b[7] = (w >> 24) & 0xFF;
     // b[8..9] напряжение питания: делителя на плате нет, остаётся 0
     b[10] = FW_VERSION & 0xFF; b[11] = (FW_VERSION >> 8) & 0xFF;   // версия прошивки
+    b[12] = mixRpm & 0xFF; b[13] = (mixRpm >> 8) & 0xFF;            // обороты мешалки, об/мин (по FG)
     stateChar->setValue(b, sizeof(b));
     stateChar->notify();
 }
@@ -500,6 +533,8 @@ void setup() {
     pinMode(PIN_OPT2, OPT_PULLUP ? INPUT_PULLUP : INPUT);
     pinMode(PIN_BTN_DOWN, BTN_ACTIVE_LEVEL ? INPUT_PULLDOWN : INPUT_PULLUP);
     pinMode(PIN_BTN_UP, BTN_ACTIVE_LEVEL ? INPUT_PULLDOWN : INPUT_PULLUP);
+    pinMode(PIN_MIX_FG, INPUT);
+    attachInterrupt(digitalPinToInterrupt(PIN_MIX_FG), fgIsr, RISING);
     pinMode(PIN_HX_SCK, OUTPUT); digitalWrite(PIN_HX_SCK, LOW);
     pinMode(PIN_HX_DT, INPUT);
     ledcSetup8(LEDC_MIX, PIN_MIX_PWM, MIX_PWM_HZ);
@@ -553,7 +588,7 @@ void loop() {
     // 4. концевики и страховка подъёма (независимо от приложения)
     if (speedOf[N_LIFT] > 0 && optTop()) stopNode(N_LIFT);
     if (speedOf[N_LIFT] < 0 && optBottom()) stopNode(N_LIFT);
-    if (speedOf[N_LIFT] != 0 && millis() - liftStartMs > LIFT_MAX_MS) { stopNode(N_LIFT); error = true; }
+    if (speedOf[N_LIFT] != 0 && millis() - liftStartMs > LIFT_MAX_MS) { stopNode(N_LIFT); liftFault = true; }
 
     // 5. весы и давление
     hxPoll();
@@ -562,9 +597,31 @@ void loop() {
         vacuumKpa = (pressureMv() - vacZeroMv) * PRESSURE_KPA_PER_MV;
     }
 
+    // 5б. обороты мешалки, отвинчивание по числу оборотов, защита от заклинивания
+    uint32_t nowMs = millis();
+    if (nowMs - rpmLastMs >= 200) {
+        uint32_t pulses = fgPulses;
+        float rev = (pulses - rpmLastPulses) / FG_PULSES_PER_REV;
+        mixRpm = (uint16_t)lroundf(rev * 60000.0f / (nowMs - rpmLastMs));
+        rpmLastPulses = pulses;
+        rpmLastMs = nowMs;
+        if (speedOf[N_MIXER] == 0) mixRpm = 0;
+        if (mixRpm >= 3) mixMoveMs = nowMs;
+    }
+    if (turnJob) {
+        if (fgPulses - turnStartPulses >= turnTargetPulses || nowMs - turnStartMs > MIX_TURN_TIMEOUT_MS) {
+            stopNode(N_MIXER);
+            turnJob = false;
+            turnDone = true;
+        }
+    } else if (MIX_STALL_DETECT && speedOf[N_MIXER] != 0 && !mixerFault && nowMs - mixMoveMs > MIX_STALL_MS) {
+        stopNode(N_MIXER);
+        mixerFault = true;
+    }
+
     // 6. ошибки: плата PCA9685 не отвечает или весы молчат дольше 2 с после старта
     bool scaleDead = millis() - bootMs > 3000 && (millis() - hxLastOk > 2000);
-    error = !pcaOk || scaleDead || (error && speedOf[N_LIFT] != 0);
+    error = !pcaOk || scaleDead || mixerFault || liftFault;
     digitalWrite(PIN_LED_RED, error ? HIGH : LOW);
     if (!pcaOk) { Wire.begin(PIN_SDA, PIN_SCL, 400000); if (pcaInit()) pcaOk = true; }
 
