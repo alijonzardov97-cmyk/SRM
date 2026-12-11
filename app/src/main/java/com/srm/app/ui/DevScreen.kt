@@ -153,7 +153,12 @@ fun DevScreen(vm: AppViewModel) {
             Stepper("Ёмкость B, г", s.capB.toInt(), 50, 50..5000) { v -> vm.updateSettings { it.copy(capB = v.toFloat()) } }
             Stepper("Ёмкость C, г", s.capC.toInt(), 50, 50..5000) { v -> vm.updateSettings { it.copy(capC = v.toFloat()) } }
             Stepper("Ёмкость бункера, г", s.capBase.toInt(), 100, 100..10000) { v -> vm.updateSettings { it.copy(capBase = v.toFloat()) } }
-            Stepper("Перемешивание, с", s.mixSeconds, 10, 10..1800) { v -> vm.updateSettings { it.copy(mixSeconds = v) } }
+            Stepper("Перемешивание 1, с", s.mixSeconds, 10, 10..3600) { v -> vm.updateSettings { it.copy(mixSeconds = v) } }
+            Stepper("Стекание остатков (мешалка наверху), с", s.dripSeconds, 10, 0..3600) { v -> vm.updateSettings { it.copy(dripSeconds = v) } }
+            Stepper("Перемешивание 2 (после C), с", s.mix2Seconds, 10, 10..3600) { v -> vm.updateSettings { it.copy(mix2Seconds = v) } }
+            Stepper("Отвинчивание мешалки, мс", s.unscrewMs, 100, 200..5000) { v -> vm.updateSettings { it.copy(unscrewMs = v) } }
+            Stepper("Скорость отвинчивания, %", s.unscrewSpeed, 5, 10..60) { v -> vm.updateSettings { it.copy(unscrewSpeed = v) } }
+            Stepper("Скорость мешалки при спуске, %", s.descentSpeed, 5, 5..60) { v -> vm.updateSettings { it.copy(descentSpeed = v) } }
             Stepper("Скорость мешалки, %", s.mixSpeed, 5, 10..100) { v -> vm.updateSettings { it.copy(mixSpeed = v) } }
             Stepper("Скорость у цели, %", s.slowPercent, 5, 10..100) { v -> vm.updateSettings { it.copy(slowPercent = v) } }
             Stepper("Таймаут «нет подачи», с", s.stallSeconds, 1, 2..30) { v -> vm.updateSettings { it.copy(stallSeconds = v) } }

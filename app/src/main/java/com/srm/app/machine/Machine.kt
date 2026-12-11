@@ -20,6 +20,14 @@ class Machine(scope: CoroutineScope, val ble: BleClient) {
     private val _active = MutableStateFlow<Map<Node, Int>>(emptyMap())
     val active: StateFlow<Map<Node, Int>> = _active.asStateFlow()
 
+    @Volatile private var buttonsLocked = false
+
+    /** Пока партия идёт, сенсорные кнопки на приборе не работают (прошивка держит блокировку 1,5 с, поэтому она повторяется). */
+    fun lockButtons(lock: Boolean) {
+        buttonsLocked = lock
+        ble.send(SrmProtocol.command(SrmProtocol.CMD_LOCK, 0, if (lock) 1 else 0))
+    }
+
     private val _speed = MutableStateFlow(Node.entries.associateWith { 60 })
     val speed: StateFlow<Map<Node, Int>> = _speed.asStateFlow()
 
@@ -29,6 +37,7 @@ class Machine(scope: CoroutineScope, val ble: BleClient) {
                 val cur = _active.value
                 if (cur.isEmpty()) ble.send(SrmProtocol.command(SrmProtocol.CMD_PING))
                 else cur.forEach { (n, v) -> ble.send(SrmProtocol.command(SrmProtocol.CMD_SET, n.id, v)) }
+                if (buttonsLocked) ble.send(SrmProtocol.command(SrmProtocol.CMD_LOCK, 0, 1))
                 delay(500)
             }
         }
