@@ -578,7 +578,7 @@ void setup() {
     pinMode(PIN_OPT2, OPT_PULLUP ? INPUT_PULLUP : INPUT);
     pinMode(PIN_BTN_DOWN, BTN_ACTIVE_LEVEL ? INPUT_PULLDOWN : INPUT_PULLUP);
     pinMode(PIN_BTN_UP, BTN_ACTIVE_LEVEL ? INPUT_PULLDOWN : INPUT_PULLUP);
-    pinMode(PIN_MIX_FG, INPUT);
+    pinMode(PIN_MIX_FG, INPUT_PULLUP);   // внутренняя подтяжка включается после загрузки: IO12 — strapping-вывод
     attachInterrupt(digitalPinToInterrupt(PIN_MIX_FG), fgIsr, RISING);
     pinMode(PIN_HX_SCK, OUTPUT); digitalWrite(PIN_HX_SCK, LOW);
     pinMode(PIN_HX_DT, INPUT);
