@@ -60,7 +60,7 @@ fun DosingScreen(vm: AppViewModel) {
                     } else if (ui.finished) {
                         Text("Готово", color = SrmColors.Ok, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                     }
-                    if (cur.isMix && st.mixerRpm > 0) Text("Мешалка  ${st.mixerRpm} об/мин", color = SrmColors.Accent, fontSize = 13.sp)
+                    if (cur?.isMix == true && st.mixerRpm > 0) Text("Мешалка  ${st.mixerRpm} об/мин", color = SrmColors.Accent, fontSize = 13.sp)
                     Text("Вакуум  ${fmt1(st.vacuumKpa)} кПа", color = SrmColors.Muted, fontSize = 13.sp)
                     Text("Общий вес  ${fmtG(st.weightG)}", color = SrmColors.Muted, fontSize = 13.sp)
                 }
