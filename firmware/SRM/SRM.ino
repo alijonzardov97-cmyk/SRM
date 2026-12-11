@@ -378,7 +378,7 @@ static void sendState() {
     if (!connected || !stateChar) return;
     uint8_t b[14] = {0};
     b[0] = 1;
-    b[1] = (optTop() ? 1 : 0) | (optBottom() ? 2 : 0) | (valveOpen ? 4 : 0) | (error ? 8 : 0) | (turnJob ? 16 : 0) | (turnDone ? 32 : 0);
+    b[1] = (optTop() ? 1 : 0) | (optBottom() ? 2 : 0) | (valveOpen ? 4 : 0) | (error ? 8 : 0) | (turnJob ? 16 : 0) | (turnDone ? 32 : 0) | (mixerFault ? 64 : 0) | (liftFault ? 128 : 0);
     int16_t vac = (int16_t)lroundf(vacuumKpa * 10.0f);
     b[2] = vac & 0xFF; b[3] = (vac >> 8) & 0xFF;
     int32_t w = (int32_t)lroundf(weightG * 10.0f);
