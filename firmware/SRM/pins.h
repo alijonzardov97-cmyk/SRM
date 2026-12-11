@@ -31,7 +31,7 @@ constexpr bool OPT_PULLUP = true;
 // ---- Мешалка JGB37 ----
 constexpr int PIN_MIX_PWM = 23;           // «PWM_M», скорость
 constexpr int PIN_MIX_DIR = 25;           // «CW/CCW»
-constexpr bool MIX_DIR_LEVEL = LOW;
+constexpr bool MIX_DIR_LEVEL = LOW;       // уровень CW/CCW для вращения ПРОТИВ часовой (рабочее направление); обратное = по часовой (отвинчивание)
 constexpr uint32_t MIX_PWM_HZ = 1000;
 
 // ---- Вибромотор: DRV2603 (U9) ----
@@ -57,3 +57,8 @@ constexpr int PIN_PRESSURE = 34;
 // Давление относительно «нуля» (ZERO_VACUUM): кПа на милливольт. Положительное: выше напряжение = выше давление.
 // 0,0379 = 100 кПа на 0,8·3,3 В (модель «ratiometric 10…90 % Vcc», диапазон 100 кПа); поправьте по даташиту вашего датчика.
 constexpr float PRESSURE_KPA_PER_MV = 0.0379f;
+
+// ---- Сенсорные кнопки на приборе (XP9) ----
+constexpr int PIN_BTN_DOWN = 17;          // «SW2»: мешалка вниз до OPT2 (установить мешалку)
+constexpr int PIN_BTN_UP = 13;            // «SW3»: мешалка вверх до OPT1
+constexpr bool BTN_ACTIVE_LEVEL = HIGH;   // уровень при касании (у большинства сенсорных модулей HIGH)

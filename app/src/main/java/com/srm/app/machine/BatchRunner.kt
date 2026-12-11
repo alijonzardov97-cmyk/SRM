@@ -89,12 +89,11 @@ class BatchRunner(
             _events.tryEmit(BatchEvent.ALARM)
             return
         }
-        val stages = order.filter { recipe.grams(it) > 0.001f }.map {
-            StageUi(componentName(it), colors.getValue(it), recipe.grams(it), 0f, StageStatus.PENDING)
-        } + StageUi("Перемешивание", Color(0xFFFF6BD6), settings().mixSeconds.toFloat(), 0f, StageStatus.PENDING, true)
+        val stages = stagesOf(recipe)
         _ui.value = BatchUi(recipe.name, active = true, stages = stages)
         _events.tryEmit(BatchEvent.START)
         dosedNow.clear()
+        machine.lockButtons(true)
         job = scope.launch {
             var completed = false
             try {
@@ -107,6 +106,7 @@ class BatchRunner(
                 _events.tryEmit(BatchEvent.ALARM)
             } finally {
                 machine.stopAll()
+                machine.lockButtons(false)
                 // оборванная партия: уже налитое всё равно списывается с остатков
                 if (!completed) onAborted(dosedNow.toMap())
             }
@@ -146,22 +146,59 @@ class BatchRunner(
     private fun modStage(i: Int, f: (StageUi) -> StageUi) =
         _ui.update { u -> u.copy(stages = u.stages.mapIndexed { k, s -> if (k == i) f(s) else s }) }
 
+    private val first = listOf(Node.AUGER, Node.PUMP_A, Node.PUMP_B)
+    private val mixColor = Color(0xFFFF6BD6)
+    private val waitColor = Color(0xFF8793FF)
+
+    /** Этапы партии: основа, A, B, перемешивание; если есть C: стекание, C, второе перемешивание; в конце отвинчивание. */
+    private fun stagesOf(recipe: Recipe): List<StageUi> {
+        val st = settings()
+        fun dose(n: Node) = StageUi(componentName(n), colors.getValue(n), recipe.grams(n), 0f, StageStatus.PENDING)
+        fun timed(title: String, color: Color, sec: Float) = StageUi(title, color, sec, 0f, StageStatus.PENDING, true)
+        val list = mutableListOf<StageUi>()
+        first.filter { recipe.grams(it) > 0.001f }.forEach { list += dose(it) }
+        list += timed("Перемешивание", mixColor, st.mixSeconds.toFloat())
+        if (recipe.grams(Node.PUMP_C) > 0.001f) {
+            list += timed("Стекание остатков", waitColor, st.dripSeconds.toFloat())
+            list += dose(Node.PUMP_C)
+            list += timed("Перемешивание 2", mixColor, st.mix2Seconds.toFloat())
+        }
+        list += timed("Отвинчивание мешалки", mixColor, st.unscrewMs / 1000f)
+        return list
+    }
+
     private suspend fun execute(recipe: Recipe) {
         ensureLink()
         ble.send(SrmProtocol.command(SrmProtocol.CMD_TARE))
         delay(1500)
         val dosed = dosedNow
-        val dosing = order.filter { recipe.grams(it) > 0.001f }
+        val hasC = recipe.grams(Node.PUMP_C) > 0.001f
         var idx = 0
-        for (node in dosing) {
+
+        suspend fun doseStage(node: Node) {
             modStage(idx) { it.copy(status = StageStatus.ACTIVE) }
             dose(idx, node, recipe.grams(node), dosed)
             modStage(idx) { it.copy(status = StageStatus.DONE) }
             idx++
         }
-        modStage(idx) { it.copy(status = StageStatus.ACTIVE) }
-        mix(idx, settings().mixSeconds)
-        modStage(idx) { it.copy(status = StageStatus.DONE, done = settings().mixSeconds.toFloat()) }
+
+        for (node in first.filter { recipe.grams(it) > 0.001f }) doseStage(node)
+
+        mixPhase(idx++, settings().mixSeconds)
+
+        if (hasC) {
+            // мешалка наверх (стоит), ждём, пока остатки стекут в стакан
+            modStage(idx) { it.copy(status = StageStatus.ACTIVE) }
+            liftTo(+1)
+            timedWait(idx, settings().dripSeconds * 1000L) {}
+            modStage(idx) { it.copy(status = StageStatus.DONE) }
+            idx++
+            doseStage(Node.PUMP_C)
+            mixPhase(idx++, settings().mix2Seconds)
+        }
+
+        unscrew(idx++)
+        liftTo(+1)
         vent()
         _ui.update { it.copy(active = false, finished = true) }
         _events.tryEmit(BatchEvent.DONE)
@@ -221,7 +258,8 @@ class BatchRunner(
         machine.stop(Node.VALVE)
     }
 
-    private suspend fun liftTo(dir: Int) {
+    /** Движение мешалки к концевику. mixer != 0: мешалка вращается (против часовой) на этих оборотах всё время спуска. */
+    private suspend fun liftTo(dir: Int, mixer: Int = 0) {
         fun reached() = if (dir < 0) ble.state.value.opt2Bottom else ble.state.value.opt1Top
         if (reached()) return
         var issued = false
@@ -235,6 +273,7 @@ class BatchRunner(
             }
             if (!issued) {
                 machine.run(Node.LIFT, dir * 100)
+                if (mixer != 0) machine.run(Node.MIXER, mixer)
                 issued = true
             }
             if (now() - t0 > 25000L) throw BatchError("Мешалка не дошла до концевика")
@@ -243,23 +282,45 @@ class BatchRunner(
         machine.stop(Node.LIFT)
     }
 
-    private suspend fun mix(i: Int, seconds: Int) {
-        liftTo(-1)
-        machine.run(Node.MIXER, settings().mixSpeed)
+    /** Ожидание заданное время с поддержкой паузы; onResume вызывается после снятия паузы (например, снова включить мешалку). */
+    private suspend fun timedWait(i: Int, totalMs: Long, onResume: () -> Unit) {
         var elapsedMs = 0L
-        while (elapsedMs < seconds * 1000L) {
+        while (elapsedMs < totalMs) {
             ensureLink()
             if (paused) {
                 machine.stopAll()
                 while (paused) delay(100)
-                machine.run(Node.MIXER, settings().mixSpeed)
+                onResume()
             }
             delay(200)
             elapsedMs += 200
-            modStage(i) { it.copy(done = elapsedMs / 1000f) }
+            modStage(i) { it.copy(done = (elapsedMs.coerceAtMost(totalMs)) / 1000f) }
         }
+    }
+
+    /** Мешалка идёт вниз на малых оборотах (порошок не мешает спуску), затем перемешивает против часовой стрелки. */
+    private suspend fun mixPhase(i: Int, seconds: Int) {
+        modStage(i) { it.copy(status = StageStatus.ACTIVE) }
+        val st = settings()
+        machine.run(Node.MIXER, st.descentSpeed)
+        liftTo(-1, st.descentSpeed)
+        machine.run(Node.MIXER, st.mixSpeed)
+        timedWait(i, seconds * 1000L) { machine.run(Node.MIXER, settings().mixSpeed) }
         machine.stop(Node.MIXER)
-        liftTo(+1)
+        modStage(i) { it.copy(status = StageStatus.DONE, done = seconds.toFloat()) }
+    }
+
+    /** Реверс мотора по часовой на 1–2 оборота, чтобы мешалка отцепилась и осталась в стакане. */
+    private suspend fun unscrew(i: Int) {
+        modStage(i) { it.copy(status = StageStatus.ACTIVE) }
+        val st = settings()
+        machine.stop(Node.MIXER)
+        delay(500)   // полностью остановить перед сменой направления
+        machine.run(Node.MIXER, -st.unscrewSpeed)
+        timedWait(i, st.unscrewMs.toLong()) { machine.run(Node.MIXER, -settings().unscrewSpeed) }
+        machine.stop(Node.MIXER)
+        delay(300)
+        modStage(i) { it.copy(status = StageStatus.DONE, done = st.unscrewMs / 1000f) }
     }
 
     private companion object {

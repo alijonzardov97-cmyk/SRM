@@ -19,7 +19,7 @@ static const char* STATE_UUID   = "6e5a0003-5352-4d00-a000-000000000001";
 static const char* OTA_CTRL_UUID = "6e5a0004-5352-4d00-a000-000000000001";
 static const char* OTA_DATA_UUID = "6e5a0005-5352-4d00-a000-000000000001";
 
-enum Cmd : uint8_t { CMD_SET = 1, CMD_STOP = 2, CMD_STOP_ALL = 3, CMD_PING = 4, CMD_TARE = 5, CMD_ZERO_VAC = 6, CMD_CAL_SCALE = 7 };
+enum Cmd : uint8_t { CMD_SET = 1, CMD_STOP = 2, CMD_STOP_ALL = 3, CMD_PING = 4, CMD_TARE = 5, CMD_ZERO_VAC = 6, CMD_CAL_SCALE = 7, CMD_LOCK = 8 };
 enum Node : uint8_t { N_PUMP_A = 1, N_PUMP_B, N_PUMP_C, N_AUGER, N_LIFT, N_MIXER, N_VIBRO, N_LED, N_VALVE };
 
 // объявлено выше всех функций: Arduino IDE сама вставляет прототипы перед первой функцией
@@ -167,6 +167,9 @@ static float vacuumKpa = 0.0f;
 
 // ---------- Состояние выходов ----------
 static int speedOf[10] = {0};
+static bool mixCw = false;
+static bool localLift = false;      // подъём запущен кнопкой на приборе, а не по BLE
+static uint32_t lockUntil = 0;      // сенсорные кнопки заблокированы приложением до этого момента
 static bool otaActive = false;   // идёт обновление прошивки: выходы заблокированы
 static bool valveOpen = false;
 static uint32_t liftStartMs = 0;
@@ -182,6 +185,7 @@ static void setValve(bool open) {
 
 static void stopNode(uint8_t n) {
     speedOf[n] = 0;
+    if (n == N_LIFT) localLift = false;
     switch (n) {
         case N_PUMP_A: motor(CH_PUMP_A, 0); break;
         case N_PUMP_B: motor(CH_PUMP_B, 0); break;
@@ -213,11 +217,20 @@ static void setNode(uint8_t n, int v) {
             motor(CH_LIFT, dir * 100 * DIR_LIFT);
             break;
         }
-        case N_MIXER:
-            speedOf[n] = constrain(v, 0, 100);
-            digitalWrite(PIN_MIX_DIR, MIX_DIR_LEVEL);
-            ledcPercent(LEDC_MIX, speedOf[n]);
+        case N_MIXER: {
+            // −100..100: плюс = против часовой (рабочее), минус = по часовой (отвинчивание)
+            int sp = constrain(v, -100, 100);
+            bool cw = sp < 0;
+            if (cw != mixCw && speedOf[n] != 0) {   // смена направления на ходу: сначала остановить
+                ledcPercent(LEDC_MIX, 0);
+                delay(300);
+            }
+            mixCw = cw;
+            digitalWrite(PIN_MIX_DIR, cw ? !MIX_DIR_LEVEL : MIX_DIR_LEVEL);
+            speedOf[n] = sp;
+            ledcPercent(LEDC_MIX, abs(sp));
             break;
+        }
         case N_VIBRO:
             speedOf[n] = constrain(v, 0, 100);
             digitalWrite(PIN_VIB_EN, speedOf[n] > 0 ? HIGH : LOW);
@@ -292,8 +305,12 @@ static uint32_t lastCmdMs = 0;
 static void handle(const Packet& p) {
     lastCmdMs = millis();
     switch (p.cmd) {
+        case CMD_LOCK:
+            lockUntil = p.value ? millis() + 1500 : 0;
+            break;
         case CMD_SET:
-            if (otaActive) break;   // во время обновления выходы заблокированы
+            if (otaActive) break;
+            localLift = false;   // управление перешло к приложению   // во время обновления выходы заблокированы
             if (p.node >= N_PUMP_A && p.node <= N_VALVE) setNode(p.node, p.value);
             break;
         case CMD_STOP:
@@ -446,6 +463,31 @@ static void otaProcess() {
     if (otaActive && millis() - otaLastChunkMs > 15000) otaAbort();   // приложение замолчало
 }
 
+
+// ---------- Сенсорные кнопки ----------
+static bool btnPrev[2] = {false, false};
+static uint32_t btnAt[2] = {0, 0};
+
+static void onButton(int i) {
+    if (otaActive || millis() < lockUntil) return;                 // идёт обновление или партия: кнопки не работают
+    for (uint8_t n = N_PUMP_A; n <= N_VALVE; n++)
+        if (n != N_LIFT && n != N_LED && speedOf[n] != 0) return;  // что-то ещё включено
+    if (valveOpen) return;
+    if (localLift && speedOf[N_LIFT] != 0) { stopNode(N_LIFT); return; }   // нажатие во время движения = стоп
+    localLift = true;
+    setNode(N_LIFT, i == 0 ? -100 : 100);
+    if (speedOf[N_LIFT] == 0) localLift = false;                   // уже на концевике
+}
+
+static void buttonsPoll() {
+    const int pins[2] = {PIN_BTN_DOWN, PIN_BTN_UP};
+    for (int i = 0; i < 2; i++) {
+        bool now = digitalRead(pins[i]) == BTN_ACTIVE_LEVEL;
+        if (now && !btnPrev[i] && millis() - btnAt[i] > 80) { btnAt[i] = millis(); onButton(i); }
+        btnPrev[i] = now;
+    }
+}
+
 // ---------- setup / loop ----------
 void setup() {
     // Первым делом всё безопасно: клапан закрыт, выходы выключены
@@ -456,6 +498,8 @@ void setup() {
     pinMode(PIN_LED_RED, OUTPUT); digitalWrite(PIN_LED_RED, LOW);
     pinMode(PIN_OPT1, OPT_PULLUP ? INPUT_PULLUP : INPUT);
     pinMode(PIN_OPT2, OPT_PULLUP ? INPUT_PULLUP : INPUT);
+    pinMode(PIN_BTN_DOWN, BTN_ACTIVE_LEVEL ? INPUT_PULLDOWN : INPUT_PULLUP);
+    pinMode(PIN_BTN_UP, BTN_ACTIVE_LEVEL ? INPUT_PULLDOWN : INPUT_PULLUP);
     pinMode(PIN_HX_SCK, OUTPUT); digitalWrite(PIN_HX_SCK, LOW);
     pinMode(PIN_HX_DT, INPUT);
     ledcSetup8(LEDC_MIX, PIN_MIX_PWM, MIX_PWM_HZ);
@@ -491,6 +535,7 @@ void loop() {
     while (xQueueReceive(cmdQueue, &p, 0) == pdTRUE) handle(p);
 
     otaProcess();
+    buttonsPoll();
 
     // 2. разрыв связи: сразу всё стоп и клапан закрыт (клапан закрывается и при STOP_ALL по протоколу)
     if (disconnectFlag) {
@@ -501,7 +546,8 @@ void loop() {
 
     // 3. сторожевой таймер: нет команд 1500 мс
     bool anyActive = false;
-    for (uint8_t n = N_PUMP_A; n <= N_VALVE; n++) if (speedOf[n] != 0) anyActive = true;
+    for (uint8_t n = N_PUMP_A; n <= N_VALVE; n++)
+        if (speedOf[n] != 0 && !(n == N_LIFT && localLift)) anyActive = true;   // подъём от кнопки не зависит от связи
     if (anyActive && millis() - lastCmdMs > WATCHDOG_MS) stopAll();
 
     // 4. концевики и страховка подъёма (независимо от приложения)

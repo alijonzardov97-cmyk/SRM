@@ -58,14 +58,18 @@ class Store(ctx: Context) {
         return Settings(
             capA = p.getFloat("set_capA", d.capA), capB = p.getFloat("set_capB", d.capB),
             capC = p.getFloat("set_capC", d.capC), capBase = p.getFloat("set_capBase", d.capBase),
-            mixSeconds = p.getInt("set_mixSec", d.mixSeconds), mixSpeed = p.getInt("set_mixSpeed", d.mixSpeed),
+            mixSeconds = p.getInt("set_mixSec", d.mixSeconds),
+            dripSeconds = p.getInt("set_drip", d.dripSeconds), mix2Seconds = p.getInt("set_mix2", d.mix2Seconds),
+            unscrewMs = p.getInt("set_unscrewMs", d.unscrewMs), unscrewSpeed = p.getInt("set_unscrewSp", d.unscrewSpeed),
+            descentSpeed = p.getInt("set_descent", d.descentSpeed), mixSpeed = p.getInt("set_mixSpeed", d.mixSpeed),
             slowPercent = p.getInt("set_slow", d.slowPercent), stallSeconds = p.getInt("set_stall", d.stallSeconds), sound = p.getBoolean("set_sound", d.sound),
         )
     }
 
     fun saveSettings(s: Settings) {
         p.edit().putFloat("set_capA", s.capA).putFloat("set_capB", s.capB).putFloat("set_capC", s.capC)
-            .putFloat("set_capBase", s.capBase).putInt("set_mixSec", s.mixSeconds).putInt("set_mixSpeed", s.mixSpeed)
+            .putFloat("set_capBase", s.capBase).putInt("set_mixSec", s.mixSeconds).putInt("set_drip", s.dripSeconds).putInt("set_mix2", s.mix2Seconds)
+            .putInt("set_unscrewMs", s.unscrewMs).putInt("set_unscrewSp", s.unscrewSpeed).putInt("set_descent", s.descentSpeed).putInt("set_mixSpeed", s.mixSpeed)
             .putInt("set_slow", s.slowPercent).putInt("set_stall", s.stallSeconds).putBoolean("set_sound", s.sound).apply()
     }
 }
