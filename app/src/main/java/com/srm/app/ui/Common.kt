@@ -104,7 +104,7 @@ private val TABS = listOf(
     Tab(Screen.Home, "Главная", Icons.Filled.Home),
     Tab(Screen.Recipes, "Рецепты", Icons.Filled.List),
     Tab(Screen.Batch, "Смешать", Icons.Filled.PlayArrow),
-    Tab(Screen.Service, "Обслуживание", Icons.Filled.Build),
+    Tab(Screen.Service, "Обслуживание", DropIcon),
     Tab(Screen.Menu, "Меню", Icons.Filled.Menu),
 )
 
