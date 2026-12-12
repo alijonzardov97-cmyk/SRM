@@ -38,6 +38,8 @@ fun ServiceScreen(vm: AppViewModel) {
     val ui by vm.service.ui.collectAsState()
     val batch by vm.runner.ui.collectAsState()
     val busy = batch.active
+    val link by vm.ble.link.collectAsState()
+    val linked = link == com.srm.app.ble.LinkState.READY
     var pumps by remember { mutableStateOf(setOf(Node.PUMP_A, Node.PUMP_B, Node.PUMP_C)) }
     var reverse by remember { mutableStateOf(false) }
     var flushSec by remember { mutableStateOf(20) }
@@ -48,7 +50,7 @@ fun ServiceScreen(vm: AppViewModel) {
         Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        ScreenTitle("Промывка и очистка")
+        ScreenTitle("Обслуживание", "Промывка насосов и очистка бункера")
 
         if (ui.active) {
             GlassCard {
@@ -62,6 +64,7 @@ fun ServiceScreen(vm: AppViewModel) {
         } else {
             ui.message?.let { Text(it, color = if (it == "Готово") SrmColors.Ok else SrmColors.Danger, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
             if (busy) Text("Идёт партия: обслуживание недоступно", color = SrmColors.Danger, fontSize = 14.sp)
+            if (link != com.srm.app.ble.LinkState.READY) Text("Нет связи с прибором: подключитесь на главном экране", color = SrmColors.Muted, fontSize = 14.sp)
         }
 
         GlassCard {
@@ -93,7 +96,7 @@ fun ServiceScreen(vm: AppViewModel) {
                 }
             }
             Seconds("Время, с", flushSec, 5, 5..300) { flushSec = it }
-            PrimaryButton("Промыть", enabled = !ui.active && !busy && pumps.isNotEmpty()) {
+            PrimaryButton("Промыть", enabled = !ui.active && !busy && linked && pumps.isNotEmpty()) {
                 val dir = if (reverse) -100 else 100
                 val order = listOf(Node.PUMP_A, Node.PUMP_B, Node.PUMP_C).filter { it in pumps }
                 vm.service.run(
@@ -114,7 +117,7 @@ fun ServiceScreen(vm: AppViewModel) {
                 androidx.compose.material3.Switch(checked = vibro, onCheckedChange = { vibro = it })
             }
             Seconds("Время, с", hopperSec, 5, 5..600) { hopperSec = it }
-            PrimaryButton("Очистить бункер", enabled = !ui.active && !busy) {
+            PrimaryButton("Очистить бункер", enabled = !ui.active && !busy && linked) {
                 vm.service.run(
                     "Очистка бункера",
                     listOf(Node.AUGER to 100) + if (vibro) listOf(Node.VIBRO to 100) else emptyList(),

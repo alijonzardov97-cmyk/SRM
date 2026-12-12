@@ -22,9 +22,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
-enum class Screen { Home, Recipes, Batch, Dosing, Calib, Test, Dev, Service }
+enum class Screen { Home, Recipes, Batch, Dosing, Service, Menu, Calib, Test, Firmware, Process, About }
+
+/** Экраны меню: вкладка «Меню» подсвечена на всех. */
+val MENU_SCREENS = setOf(Screen.Menu, Screen.Calib, Screen.Test, Screen.Firmware, Screen.Process, Screen.About)
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val store = Store(app)
@@ -52,6 +56,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _settings = MutableStateFlow(store.loadSettings())
     val settings: StateFlow<Settings> = _settings.asStateFlow()
 
+    private val _marks = MutableStateFlow(store.loadMarks())
+    /** Когда выполнялись калибровки, которые плата хранит сама (tare, scale, vac, fg); сама плата об этом не сообщает. */
+    val marks: StateFlow<Map<String, Long>> = _marks.asStateFlow()
+
+    private fun mark(key: String) {
+        val now = System.currentTimeMillis()
+        store.saveMark(key, now)
+        _marks.update { it + (key to now) }
+    }
+
     val updater = Updater(app)
     val fw = com.srm.app.update.FirmwareUpdater(app, ble)
     private var fwJob: kotlinx.coroutines.Job? = null
@@ -69,6 +83,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _calib.update { it + (node to e) }
         store.saveCalib(node, e)
     }
+
+    /** Что сейчас занимает прибор (null = свободен). Нужно, чтобы сервисные действия и партия не мешали друг другу. */
+    val busy: StateFlow<String?> = kotlinx.coroutines.flow.combine(runner.ui, service.ui, calibrator.ui) { b, sv, c ->
+        when {
+            b.active -> "Идёт партия"
+            sv.active -> "Идёт обслуживание"
+            c.node != null -> "Идёт калибровка"
+            else -> null
+        }
+    }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, null)
 
     private val sounds = Sounds(viewModelScope)
 
@@ -126,13 +150,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val selected: Recipe get() = _recipes.value.firstOrNull { it.id == _selectedId.value } ?: _recipes.value.first()
 
-    fun go(s: Screen) { _screen.value = s }
+    fun go(s: Screen) {
+        // во время партии сервисные экраны и меню закрыты: партия владеет прибором
+        if (runner.ui.value.active && (s == Screen.Service || s in MENU_SCREENS)) return
+        if (_screen.value == Screen.Test && s != Screen.Test) tester.cancel()
+        _screen.value = s
+    }
 
-    /** Назад: из Дозирования нельзя во время партии, остальные подэкраны возвращают на главную. */
+    /** Назад: из Дозирования нельзя во время партии; подэкраны меню возвращают в меню, остальные на главную. */
     fun back(): Boolean {
-        if (_screen.value == Screen.Home) return false
-        if (_screen.value == Screen.Dosing && runner.ui.value.active) return true
-        _screen.value = if (_screen.value == Screen.Dosing) Screen.Batch else Screen.Home
+        val cur = _screen.value
+        if (cur == Screen.Home) return false
+        if (cur == Screen.Dosing && runner.ui.value.active) return true
+        if (cur == Screen.Test) tester.cancel()
+        _screen.value = when {
+            cur == Screen.Dosing -> Screen.Batch
+            cur in MENU_SCREENS && cur != Screen.Menu -> Screen.Menu
+            else -> Screen.Home
+        }
         return true
     }
 
@@ -167,7 +202,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     @Volatile private var calPulses = 0
 
     fun fgCalStart() {
-        if (runner.isActive || _alarm.value || ble.link.value != com.srm.app.ble.LinkState.READY || ble.demo.value) return
+        if (runner.isActive || service.isActive || _alarm.value || ble.link.value != com.srm.app.ble.LinkState.READY || ble.demo.value) return
+        if (!ble.state.value.opt2Bottom) {
+            _fgCal.value = "Мешалка вращается только внизу: опустите её до нижнего концевика (кнопка «вниз» на приборе)"
+            return
+        }
         viewModelScope.launch {
             val speed = 30
             val s0 = ble.state.value.fgPulses
@@ -188,17 +227,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val v = Math.round(ppr * 10f)
         if (v !in 10..32000) { _fgCal.value = "Получилось странное значение (${"%.1f".format(ppr)}). Проверьте число оборотов"; return }
         ble.send(com.srm.app.ble.SrmProtocol.command(com.srm.app.ble.SrmProtocol.CMD_FG_CAL, 0, v))
+        mark("fg")
         _fgCal.value = "Сохранено: ${"%.1f".format(v / 10f)} импульсов на оборот. Нулевое положение сброшено: задайте его кнопками на приборе"
         calPulses = 0
     }
 
     fun parkTest() {
-        if (runner.isActive || _alarm.value || ble.link.value != com.srm.app.ble.LinkState.READY || !ble.state.value.zeroValid) return
+        if (runner.isActive || service.isActive || _alarm.value || ble.link.value != com.srm.app.ble.LinkState.READY || !ble.state.value.zeroValid) return
+        if (!ble.state.value.opt2Bottom) { _fgCal.value = "Парковка проверяется только внизу: опустите мешалку до нижнего концевика"; return }
         ble.send(com.srm.app.ble.SrmProtocol.command(com.srm.app.ble.SrmProtocol.CMD_MIX_PARK, settings.value.parkSpeed, 0))
     }
 
     fun startBatch() {
-        if (_alarm.value) return
+        if (_alarm.value || busy.value != null) return
         runner.start(selected)
         _screen.value = Screen.Dosing
     }
@@ -242,9 +283,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     init { checkForUpdates() }
 
-    fun tareScale() { ble.send(SrmProtocol.command(SrmProtocol.CMD_TARE)) }
-    fun zeroVacuum() { ble.send(SrmProtocol.command(SrmProtocol.CMD_ZERO_VACUUM)) }
-    fun calibrateScale(grams: Int) { ble.send(SrmProtocol.command(SrmProtocol.CMD_CAL_SCALE, 0, grams)) }
+    fun tareScale() { ble.send(SrmProtocol.command(SrmProtocol.CMD_TARE)); mark("tare") }
+    fun zeroVacuum() { ble.send(SrmProtocol.command(SrmProtocol.CMD_ZERO_VACUUM)); mark("vac") }
+    fun calibrateScale(grams: Int) { ble.send(SrmProtocol.command(SrmProtocol.CMD_CAL_SCALE, 0, grams)); mark("scale") }
+
+    // ---- резервная копия ----
+    fun exportBackup(): String = store.exportJson()
+
+    /** Восстановить из файла. Возвращает число калибровок насосов или -1, если файл не от SRM. */
+    fun importBackup(text: String): Int {
+        if (busy.value != null) return -2
+        val n = store.importJson(text)
+        if (n >= 0) {
+            _recipes.value = store.loadRecipes()
+            _selectedId.value = _recipes.value.first().id
+            _calib.value = store.loadCalib()
+            _inventory.value = store.loadInventory()
+            _settings.value = store.loadSettings()
+            _marks.value = store.loadMarks()
+        }
+        return n
+    }
 
     fun emergencyStop() {
         tester.cancel()
