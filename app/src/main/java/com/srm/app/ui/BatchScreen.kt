@@ -46,6 +46,9 @@ fun BatchScreen(vm: AppViewModel) {
     val ready = link == LinkState.READY
     val rows = ORDER.filter { r.grams(it) > 0.001f }
     val uncal = rows.filter { calib[it] == null }
+    val busyReason by vm.busy.collectAsState()
+    // с компонентом C мешалку надо парковать перед подъёмом, а для этого нужен задан нулевой угол (после каждого включения питания его надо задавать заново)
+    val needZero = r.grams(Node.PUMP_C) > 0.001f && ready && !st.zeroValid
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -99,6 +102,11 @@ fun BatchScreen(vm: AppViewModel) {
             Text("Не откалибровано: ${uncal.joinToString { componentName(it).substringBefore(" (") }}. Дозирование пойдёт с типовой скоростью, это дольше.",
                 color = SrmColors.PumpC, fontSize = 12.sp)
         }
-        PrimaryButton("Начать смешивание", enabled = ready) { vm.startBatch() }
+        if (needZero) {
+            Text("Нулевое положение мешалки не задано. На приборе нажмите «вниз», установите мешалку как нужно, затем «вверх». Ноль сбрасывается при каждом выключении питания.",
+                color = SrmColors.Danger, fontSize = 13.sp)
+        }
+        busyReason?.let { Text("$it: новая партия недоступна", color = SrmColors.Danger, fontSize = 13.sp) }
+        PrimaryButton("Начать смешивание", enabled = ready && !needZero && busyReason == null) { vm.startBatch() }
     }
 }
