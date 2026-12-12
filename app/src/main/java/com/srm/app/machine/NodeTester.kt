@@ -99,7 +99,7 @@ class NodeTester(private val scope: CoroutineScope, private val machine: Machine
             T.AUGER -> timed(Node.AUGER, 60, 1800)
             T.VALVE -> timed(Node.VALVE, 1, 900)
             T.VIB -> timed(Node.VIBRO, 60, 900)
-            T.LED -> timed(Node.LED, 100, 900)
+            T.LED -> timed(Node.LED, -100, 1100)   // красный мигает 1 с: проверка светодиода аварии
             T.VAC -> { delay(900); ble.state.value.vacuumKpa in -101f..50f }
             T.SCALE -> { delay(900); ble.state.value.weightG.isFinite() }
             T.LIFT -> lift()
