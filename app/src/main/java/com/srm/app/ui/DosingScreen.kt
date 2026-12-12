@@ -187,6 +187,9 @@ private val OkGreen = Color(0xFF7BE0B0)
 private val Ink = Color(0xFF0B0B0B)
 private val ShaftGray = Color(0xFF8A8F99)
 
+/** Длительность анимации отвинчивания, с: вращение, затем подъём; не зависит от реального времени платы. */
+private const val UNSCREW_ANIM_S = 6f
+
 private enum class Scene { IDLE, LIQUID, POWDER, MIX, DRIP, UNSCREW, DONE }
 
 private data class SceneTargets(
@@ -229,6 +232,7 @@ private class SceneAnim {
     var unRot by mutableFloatStateOf(0f)
     var lift by mutableFloatStateOf(0f)
     var doneT by mutableFloatStateOf(0f)
+    private var unT = 0f // собственный таймер отвинчивания, не зависит от скорости платы
     private var wantLow = false
 
     fun step(t: SceneTargets, dt: Float) {
@@ -256,8 +260,10 @@ private class SceneAnim {
         drops = approach(drops, if (t.scene == Scene.DRIP && low < 0.02f) 1f else 0f, dt, 3f)
         dripPh += s / (0.7f + 2.6f * (if (t.scene == Scene.DRIP) t.frac else 0f))
         val unscrewing = t.scene == Scene.UNSCREW || t.scene == Scene.DONE
-        unRot = approach(unRot, if (unscrewing) sm(minOf(1f, t.u / 0.55f)) else 0f, dt, 6f)
-        lift = approach(lift, if (unscrewing) sm((t.u - 0.62f) / 0.3f) * 170f else 0f, dt, 6f)
+        unT = if (unscrewing) unT + dt else 0f
+        val u = (unT / UNSCREW_ANIM_S).coerceIn(0f, 1f)
+        unRot = approach(unRot, if (unscrewing) sm(minOf(1f, u / 0.55f)) else 0f, dt, 6f)
+        lift = approach(lift, if (unscrewing) sm((u - 0.62f) / 0.3f) * 170f else 0f, dt, 6f)
         doneT = if (t.scene == Scene.DONE) doneT + s else 0f
     }
 }
