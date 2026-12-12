@@ -138,12 +138,6 @@ fun HomeScreen(vm: AppViewModel, onConnect: () -> Unit) {
                 }
             }
             PrimaryButton("Новая партия") { vm.go(Screen.Batch) }
-            OutlinedButton(onClick = { vm.go(Screen.Service) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Промывка и очистка", color = SrmColors.Text, fontWeight = FontWeight.SemiBold)
-            }
-            TextButton(onClick = { vm.go(Screen.Dev) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Разработчик и обновления", color = SrmColors.Muted, fontSize = 13.sp)
-            }
         }
     }
 }

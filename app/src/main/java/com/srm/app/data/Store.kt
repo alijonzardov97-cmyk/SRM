@@ -5,6 +5,8 @@ import com.srm.app.ble.Node
 import org.json.JSONArray
 import org.json.JSONObject
 
+val MARK_KEYS = listOf("tare", "scale", "vac", "fg")
+
 /** Хранение рецептов, калибровок и остатков в SharedPreferences. */
 class Store(ctx: Context) {
     private val p = ctx.getSharedPreferences("srm", Context.MODE_PRIVATE)
@@ -71,5 +73,60 @@ class Store(ctx: Context) {
             .putFloat("set_capBase", s.capBase).putInt("set_mixSec", s.mixSeconds).putInt("set_drip", s.dripSeconds).putInt("set_mix2", s.mix2Seconds)
             .putInt("set_unscrewMs2", s.unscrewMs).putInt("set_unscrewTurns", s.unscrewTurns10).putInt("set_unscrewSp", s.unscrewSpeed).putInt("set_parkSp", s.parkSpeed).putInt("set_descent", s.descentSpeed).putInt("set_startSec", s.startSeconds).putInt("set_mixSpeed", s.mixSpeed)
             .putInt("set_slow", s.slowPercent).putInt("set_stall", s.stallSeconds).putBoolean("set_sound", s.sound).apply()
+    }
+    // ---- отметки «калибровка выполнена»: плата хранит значения сама, но не сообщает, задавались ли они ----
+    fun loadMarks(): Map<String, Long> = MARK_KEYS.mapNotNull { k ->
+        val t = p.getLong("mark_$k", 0L)
+        if (t > 0L) k to t else null
+    }.toMap()
+
+    fun saveMark(key: String, at: Long) { p.edit().putLong("mark_$key", at).apply() }
+
+    // ---- резервная копия: калибровки насосов, рецепты, параметры, остатки, отметки ----
+    fun exportJson(): String {
+        val root = JSONObject().put("app", "SRM").put("version", 1).put("at", System.currentTimeMillis())
+        val cal = JSONObject()
+        loadCalib().forEach { (n, e) -> cal.put(n.id.toString(), JSONObject().put("g", e.gramsPerSec.toDouble()).put("t", e.at)) }
+        root.put("calib", cal)
+        root.put("recipes", p.getString("recipes", null)?.let { JSONArray(it) } ?: JSONArray())
+        val st = JSONArray()
+        p.all.forEach { (k, v) ->
+            if (!(k.startsWith("set_") || k.startsWith("inv_") || k.startsWith("mark_"))) return@forEach
+            val t = when (v) { is Boolean -> "b"; is Int -> "i"; is Long -> "l"; is Float -> "f"; else -> return@forEach }
+            st.put(JSONObject().put("k", k).put("t", t).put("v", v))
+        }
+        root.put("prefs", st)
+        return root.toString(2)
+    }
+
+    /** Возвращает число восстановленных калибровок насосов или -1, если файл не наш. */
+    fun importJson(text: String): Int {
+        val root = try { JSONObject(text) } catch (_: Exception) { return -1 }
+        if (root.optString("app") != "SRM") return -1
+        val e = p.edit()
+        var n = 0
+        root.optJSONObject("calib")?.let { cal ->
+            cal.keys().forEach { k ->
+                val o = cal.optJSONObject(k) ?: return@forEach
+                val g = o.optDouble("g", 0.0).toFloat()
+                if (g > 0f) { e.putFloat("cal_${k}_g", g).putLong("cal_${k}_t", o.optLong("t", 0L)); n++ }
+            }
+        }
+        root.optJSONArray("recipes")?.takeIf { it.length() > 0 }?.let { e.putString("recipes", it.toString()) }
+        root.optJSONArray("prefs")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val k = o.optString("k")
+                if (!(k.startsWith("set_") || k.startsWith("inv_") || k.startsWith("mark_"))) continue
+                when (o.optString("t")) {
+                    "b" -> e.putBoolean(k, o.optBoolean("v"))
+                    "i" -> e.putInt(k, o.optInt("v"))
+                    "l" -> e.putLong(k, o.optLong("v"))
+                    "f" -> e.putFloat(k, o.optDouble("v").toFloat())
+                }
+            }
+        }
+        e.apply()
+        return n
     }
 }

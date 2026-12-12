@@ -13,16 +13,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -34,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.srm.app.MENU_SCREENS
 import com.srm.app.Screen
 import java.util.Locale
 
@@ -69,8 +74,13 @@ fun PrimaryButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
 }
 
 @Composable
-fun ScreenTitle(title: String, subtitle: String? = null, trailing: @Composable () -> Unit = {}) {
+fun ScreenTitle(title: String, subtitle: String? = null, onBack: (() -> Unit)? = null, trailing: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (onBack != null) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = SrmColors.Text)
+            }
+        }
         Column(Modifier.weight(1f)) {
             Text(title, color = SrmColors.Text, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
             if (subtitle != null) Text(subtitle, color = SrmColors.Muted, fontSize = 14.sp)
@@ -94,20 +104,23 @@ private val TABS = listOf(
     Tab(Screen.Home, "Главная", Icons.Filled.Home),
     Tab(Screen.Recipes, "Рецепты", Icons.Filled.List),
     Tab(Screen.Batch, "Смешать", Icons.Filled.PlayArrow),
-    Tab(Screen.Test, "Проверка", Icons.Filled.Build),
-    Tab(Screen.Calib, "Калибровка", Icons.Filled.Settings),
+    Tab(Screen.Service, "Обслуживание", Icons.Filled.Build),
+    Tab(Screen.Menu, "Меню", Icons.Filled.Menu),
 )
 
+/** Во время партии «Обслуживание» и «Меню» закрыты (партия владеет прибором), на них остаётся тусклая подпись. */
 @Composable
-fun SrmBottomBar(current: Screen, batchActive: Boolean, onNav: (Screen) -> Unit) {
+fun SrmBottomBar(current: Screen, batchActive: Boolean, menuBadge: Boolean = false, onNav: (Screen) -> Unit) {
     Column(Modifier.fillMaxWidth().background(Color(0xFF1B212C)).navigationBarsPadding()) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
         Row(Modifier.fillMaxWidth().height(72.dp)) {
             TABS.forEach { t ->
-                val selected = current == t.screen || (t.screen == Screen.Batch && current == Screen.Dosing)
-                val color = if (selected) SrmColors.Accent else SrmColors.Muted
+                val selected = current == t.screen || (t.screen == Screen.Batch && current == Screen.Dosing) ||
+                    (t.screen == Screen.Menu && current in MENU_SCREENS)
+                val locked = batchActive && (t.screen == Screen.Service || t.screen == Screen.Menu)
+                val color = when { locked -> SrmColors.Muted.copy(alpha = 0.35f); selected -> SrmColors.Accent; else -> SrmColors.Muted }
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().clickable {
+                    Modifier.weight(1f).fillMaxHeight().clickable(enabled = !locked) {
                         onNav(if (t.screen == Screen.Batch && batchActive) Screen.Dosing else t.screen)
                     },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
@@ -116,9 +129,14 @@ fun SrmBottomBar(current: Screen, batchActive: Boolean, onNav: (Screen) -> Unit)
                         Modifier.clip(RoundedCornerShape(14.dp))
                             .background(if (selected) SrmColors.Accent.copy(alpha = 0.18f) else Color.Transparent)
                             .padding(horizontal = 18.dp, vertical = 4.dp),
-                    ) { Icon(t.icon, contentDescription = t.label, tint = color) }
-                    Text(t.label, color = color, fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        modifier = Modifier.padding(top = 3.dp))
+                    ) {
+                        Icon(t.icon, contentDescription = t.label, tint = color)
+                        if (menuBadge && t.screen == Screen.Menu && !locked) {
+                            Box(Modifier.align(Alignment.TopEnd).size(8.dp).clip(CircleShape).background(SrmColors.Danger))
+                        }
+                    }
+                    Text(t.label, color = color, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1, modifier = Modifier.padding(top = 3.dp))
                 }
             }
         }

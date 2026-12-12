@@ -92,12 +92,14 @@ fun TestScreen(vm: AppViewModel) {
     val st by vm.ble.state.collectAsState()
     val active by vm.machine.active.collectAsState()
     val done = results.values.count { it == Res.OK }
+    val busyReason by vm.busy.collectAsState()
+    val locked = busyReason != null
 
     Column(
         Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        ScreenTitle("Проверка узлов") {
+        ScreenTitle("Проверка узлов", onBack = { vm.back() }) {
             Text("$done из ${T.entries.size}", color = OK, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = 4.dp))
         }
@@ -108,11 +110,12 @@ fun TestScreen(vm: AppViewModel) {
         if (st.opt1Top) lastPos = true else if (st.opt2Bottom) lastPos = false
         val up = when { lift == null -> lastPos; lift > 0 -> true; else -> false }
 
+        if (locked) Text("$busyReason: проверка узлов недоступна", color = SrmColors.Danger, fontSize = 13.sp)
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Skeleton(
                 sel = current, mixerUp = up, spin = spin,
                 opt1 = st.opt1Top, opt2 = st.opt2Bottom, results = results,
-                onTap = { tester.test(it) },
+                onTap = { if (!locked) tester.test(it) },
             )
         }
 
@@ -129,7 +132,7 @@ fun TestScreen(vm: AppViewModel) {
                     Column(
                         Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(6.dp))
                             .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(6.dp))
-                            .clickable { tester.test(t) },
+                            .clickable(enabled = !locked) { tester.test(t) },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
                         Text(t.short, color = SrmColors.Text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
@@ -146,7 +149,7 @@ fun TestScreen(vm: AppViewModel) {
         }
 
         Button(
-            onClick = { if (tester.busy) vm.emergencyStop() else tester.testAll() },
+            onClick = { if (tester.busy) vm.emergencyStop() else if (!locked) tester.testAll() },
             modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(
                 if (tester.busy) SrmColors.Danger else SrmColors.Accent, if (tester.busy) Color.White else SrmColors.Ink),

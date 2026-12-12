@@ -19,7 +19,10 @@ import androidx.compose.ui.Modifier
 import com.srm.app.test.TestScreen
 import com.srm.app.ui.BatchScreen
 import com.srm.app.ui.CalibScreen
-import com.srm.app.ui.DevScreen
+import com.srm.app.ui.AboutScreen
+import com.srm.app.ui.FirmwareScreen
+import com.srm.app.ui.MenuScreen
+import com.srm.app.ui.ProcessScreen
 import com.srm.app.update.UpdateState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -101,13 +104,18 @@ class MainActivity : ComponentActivity() {
                             Screen.Recipes -> RecipesScreen(vm)
                             Screen.Batch -> BatchScreen(vm)
                             Screen.Dosing -> DosingScreen(vm)
+                            Screen.Service -> com.srm.app.ui.ServiceScreen(vm)
+                            Screen.Menu -> MenuScreen(vm)
                             Screen.Calib -> CalibScreen(vm)
                             Screen.Test -> TestScreen(vm)
-                            Screen.Dev -> DevScreen(vm)
-                            Screen.Service -> com.srm.app.ui.ServiceScreen(vm)
+                            Screen.Firmware -> FirmwareScreen(vm)
+                            Screen.Process -> ProcessScreen(vm)
+                            Screen.About -> AboutScreen(vm)
                         }
                     }
-                    SrmBottomBar(screen, batch.active) { vm.go(it) }
+                    val calibNow by vm.calib.collectAsState()
+                    val marksNow by vm.marks.collectAsState()
+                    SrmBottomBar(screen, batch.active, com.srm.app.ui.calibMissing(calibNow, marksNow).isNotEmpty()) { vm.go(it) }
                 }
             }
         }
