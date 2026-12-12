@@ -39,6 +39,10 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import kotlin.math.floor
+import kotlin.math.exp
+import kotlin.math.round
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.drawscope.translate
 import kotlin.math.max
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -64,39 +68,46 @@ import com.srm.app.machine.StageStatus
 fun DosingScreen(vm: AppViewModel) {
     val ui by vm.runner.ui.collectAsState()
     val st by vm.ble.state.collectAsState()
-    val (mixP, _) = mixProgress(ui.stages)
     val cur = ui.stages.firstOrNull { it.status == StageStatus.ACTIVE }
     val frac = cur?.let { (it.done / it.target.coerceAtLeast(0.001f)).coerceIn(0f, 1f) } ?: 0f
-    val vent = st.valveOpen || (ui.finished && st.vacuumKpa < -3f)
     val unscrewDone = !ui.finished && ui.stages.lastOrNull()?.let { it.title.startsWith("Отвинч") && it.status == StageStatus.DONE } == true
     val scene = when {
-        vent -> Scene.VENT
         ui.finished -> Scene.DONE
         cur == null -> if (unscrewDone) Scene.UNSCREW else Scene.IDLE
-        cur.title.startsWith("Перемешивание") -> Scene.MIX
         cur.title.startsWith("Стекание") -> Scene.DRIP
         cur.title.startsWith("Отвинч") -> Scene.UNSCREW
         cur.isMix -> Scene.MIX
         cur.color == AugerColor -> Scene.POWDER
         else -> Scene.LIQUID
     }
-    val sceneP = when (scene) {
-        Scene.MIX -> mixP
-        Scene.UNSCREW -> if (cur == null) 1f else ((cur.done) / 5f).coerceIn(0f, 1f)
-        else -> frac
+    val doseStages = ui.stages.filter { !it.isMix }
+    val layers = doseStages.map { it.color to it.done }
+    val mixes = ui.stages.filter { it.isMix && it.title.startsWith("Перемешивание") }
+    fun mixFrac(i: Int): Float {
+        val m = mixes.getOrNull(i) ?: return 0f
+        return when (m.status) {
+            StageStatus.DONE -> 1f
+            StageStatus.ACTIVE -> (m.done / m.target.coerceAtLeast(1f)).coerceIn(0f, 1f)
+            else -> 0f
+        }
     }
-    val vac = (-st.vacuumKpa / 60f).coerceIn(0f, 1f)
-    var phase by remember { mutableFloatStateOf(0f) }
-    var dripPh by remember { mutableFloatStateOf(0f) }
-    val fracNow by rememberUpdatedState(frac)
+    val targets by rememberUpdatedState(
+        SceneTargets(
+            scene = scene,
+            grams = layers.sumOf { it.second.toDouble() }.toFloat(),
+            m1 = mixFrac(0), m2 = mixFrac(1),
+            u = if (scene == Scene.UNSCREW || scene == Scene.DONE) (if (cur == null) 1f else (cur.done / 5f).coerceIn(0f, 1f)) else 0f,
+            feedColor = cur?.color ?: Color.White,
+            frac = frac,
+        )
+    )
+    val anim = remember { SceneAnim() }
     LaunchedEffect(ui.paused) {
         if (!ui.paused) {
             var last = withFrameNanos { it }
             while (true) {
                 val now = withFrameNanos { it }
-                val dt = ((now - last) / 1e9f).coerceAtMost(0.1f)
-                phase += dt
-                dripPh += dt / (0.7f + 2.6f * fracNow)
+                anim.step(targets, ((now - last) / 1e9f).coerceAtMost(0.1f))
                 last = now
             }
         }
@@ -108,7 +119,7 @@ fun DosingScreen(vm: AppViewModel) {
 
         GlassCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                SceneCanvas(scene, sceneP, ui.stages.filter { !it.isMix }.map { it.color to it.done }, cur?.color ?: Color.White, phase, dripPh, vac, st.valveOpen)
+                SceneCanvas(anim, targets, layers)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (cur != null) {
                         Text(cur.title, color = SrmColors.Text, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
@@ -168,57 +179,93 @@ fun DosingScreen(vm: AppViewModel) {
     }
 }
 
-/** Прогресс перемешивания 0…1 для анимации цвета: одно перемешивание = 0…1; два (с компонентом C) = 0…0,75 и 0,75…1. */
-private fun mixProgress(stages: List<com.srm.app.machine.StageUi>): Pair<Float, Boolean> {
-    val mixes = stages.filter { it.isMix && it.title.startsWith("Перемешивание") }
-    var p = 0f
-    var running = false
-    mixes.forEachIndexed { i, st ->
-        val lo = if (mixes.size == 1 || i == 0) 0f else 0.75f
-        val hi = if (mixes.size == 1) 1f else if (i == 0) 0.75f else 1f
-        val f = when (st.status) {
-            StageStatus.DONE -> 1f
-            StageStatus.ACTIVE -> (st.done / st.target.coerceAtLeast(1f)).coerceIn(0f, 1f)
-            else -> 0f
-        }
-        if (st.status != StageStatus.PENDING) p = lo + (hi - lo) * f
-        if (st.status == StageStatus.ACTIVE) running = true
-    }
-    return p to running
-}
-
 private val MixOrange = Color(0xFFFF8F33)
 private val AugerColor = Color(0xFFE9E2D0)
+private val CColor = Color(0xFFFFA95C)
 private val PowderDark = Color(0xFFCFC6AD)
 private val OkGreen = Color(0xFF7BE0B0)
 private val Ink = Color(0xFF0B0B0B)
+private val ShaftGray = Color(0xFF8A8F99)
 
-private enum class Scene { IDLE, LIQUID, POWDER, MIX, DRIP, UNSCREW, DONE, VENT }
+private enum class Scene { IDLE, LIQUID, POWDER, MIX, DRIP, UNSCREW, DONE }
+
+private data class SceneTargets(
+    val scene: Scene, val grams: Float, val m1: Float, val m2: Float,
+    val u: Float, val feedColor: Color, val frac: Float,
+)
 
 private const val CW = 170f
-private const val CH = 190f
+private const val CH = 270f
+private const val C_OY = 80f
 private const val C_TOP = 14f
 private const val C_BOT = 176f
 private const val C_X = 85f
+private const val FILL = 0.8f
+private const val PLATE_H = 108f
+private const val PLATE_TOP_HALF = 41.6f
+private const val PLATE_BOT_HALF = 32.9f
 
 private fun sm(x: Float): Float { val t = x.coerceIn(0f, 1f); return t * t * (3f - 2f * t) }
-private fun cupHalf(y: Float): Float = 69f - 20f * ((y - C_TOP) / (C_BOT - C_TOP)).coerceIn(0f, 1f)
 private fun hash(i: Int): Float { val x = sin(i * 127.1f + 311.7f) * 43758.5453f; return x - floor(x) }
+private fun approach(cur: Float, target: Float, dt: Float, rate: Float): Float = cur + (target - cur) * (1f - exp(-rate * dt))
+private fun moveToward(cur: Float, target: Float, step: Float): Float =
+    if (abs(target - cur) <= step) target else if (target > cur) cur + step else cur - step
 private fun cupPathW() = Path().apply { moveTo(16f, C_TOP); lineTo(154f, C_TOP); lineTo(134f, C_BOT); lineTo(36f, C_BOT); close() }
 
-/** Рисует слои компонентов, возвращает y верхней границы. */
-private fun DrawScope.drawLayers(layers: List<Pair<Color, Float>>): Float {
-    var y = C_BOT
-    layers.forEach { (c, g) ->
-        val lh = (C_BOT - C_TOP) * (g / 100f).coerceIn(0f, 1f)
-        if (lh > 0f) { drawRect(c, Offset(0f, y - lh), Size(CW, lh)); y -= lh }
+/** Плавно меняющееся состояние единой сцены: всё догоняет цель, поэтому смена этапа не даёт скачков. */
+private class SceneAnim {
+    var phase by mutableFloatStateOf(0f)
+    var level by mutableFloatStateOf(0f)
+    var low by mutableFloatStateOf(0f)
+    var angle by mutableFloatStateOf(0f)
+    var spin by mutableFloatStateOf(0f)
+    var hz1 by mutableFloatStateOf(0f)
+    var hz2 by mutableFloatStateOf(0f)
+    var feed by mutableFloatStateOf(0f)
+    var feedPowder by mutableStateOf(false)
+    var feedColor by mutableStateOf(Color.White)
+    var drops by mutableFloatStateOf(0f)
+    var dripPh by mutableFloatStateOf(0f)
+    var unRot by mutableFloatStateOf(0f)
+    var lift by mutableFloatStateOf(0f)
+    var doneT by mutableFloatStateOf(0f)
+    private var wantLow = false
+
+    fun step(t: SceneTargets, dt: Float) {
+        phase += dt * 0.5f
+        val s = dt * 0.5f // замедление: всё идёт вдвое медленнее
+        level = approach(level, t.grams, dt, 4f)
+        when (t.scene) {
+            Scene.MIX, Scene.UNSCREW, Scene.DONE -> wantLow = true
+            Scene.LIQUID, Scene.POWDER, Scene.DRIP -> wantLow = false
+            Scene.IDLE -> {}
+        }
+        low = moveToward(low, if (wantLow) 1f else 0f, dt / 2.6f)
+        val spinT = if (t.scene == Scene.MIX && low > 0.98f) 1f else 0f
+        spin = approach(spin, spinT, dt, 2f)
+        angle += s * 3f * spin
+        if (spinT == 0f && spin < 0.08f) {
+            val target = round(angle / PI.toFloat()) * PI.toFloat()
+            angle = approach(angle, target, dt, 5f)
+        }
+        hz1 = approach(hz1, t.m1, dt, 3f)
+        hz2 = approach(hz2, t.m2, dt, 3f)
+        val feedOn = t.scene == Scene.LIQUID || t.scene == Scene.POWDER
+        if (feedOn) { feedPowder = t.scene == Scene.POWDER; feedColor = t.feedColor }
+        feed = approach(feed, if (feedOn) 1f else 0f, dt, 5f)
+        drops = approach(drops, if (t.scene == Scene.DRIP && low < 0.02f) 1f else 0f, dt, 3f)
+        dripPh += s / (0.7f + 2.6f * (if (t.scene == Scene.DRIP) t.frac else 0f))
+        val unscrewing = t.scene == Scene.UNSCREW || t.scene == Scene.DONE
+        unRot = approach(unRot, if (unscrewing) sm(minOf(1f, t.u / 0.55f)) else 0f, dt, 6f)
+        lift = approach(lift, if (unscrewing) sm((t.u - 0.62f) / 0.3f) * 170f else 0f, dt, 6f)
+        doneT = if (t.scene == Scene.DONE) doneT + s else 0f
     }
-    return y
 }
 
-/** Чёрная плоская мешалка с двумя окнами; ширина по форме стакана, k = |cos угла|. */
-private fun DrawScope.drawPlate(k: Float, y0: Float, y1: Float) {
-    fun f(y: Float) = max(0.66f * cupHalf(y) * k, 2.5f)
+/** Чёрная плоская мешалка с двумя окнами: форма постоянная, меняется только ширина при вращении (k = |cos угла|). */
+private fun DrawScope.drawPlate(k: Float, y1: Float) {
+    val y0 = y1 - PLATE_H
+    fun f(y: Float) = max(k * (PLATE_TOP_HALF + (PLATE_BOT_HALF - PLATE_TOP_HALF) * (y - y0) / PLATE_H), 2.5f)
     val edge = Color.White.copy(alpha = 0.6f)
     val path = Path().apply {
         fillType = PathFillType.EvenOdd
@@ -236,208 +283,163 @@ private fun DrawScope.drawPlate(k: Float, y0: Float, y1: Float) {
     drawPath(path, edge, style = Stroke(width = 1.2f))
 }
 
-private fun DrawScope.drawStem(yEnd: Float) {
-    drawRect(Ink, Offset(C_X - 4.5f, 0f), Size(9f, yEnd))
-    drawRect(Color.White.copy(alpha = 0.6f), Offset(C_X - 4.5f, 0f), Size(9f, yEnd), style = Stroke(width = 1.2f))
+private class Seg(val c: Color, val y0: Float, val y1: Float, val isC: Boolean)
+
+private fun DrawScope.hazeBlobs(phase: Float, hz: Float, yTop: Float, yBot: Float, palette: List<Color>) {
+    if (hz <= 0.01f || yBot - yTop < 2f) return
+    val al = sm(hz * 10f) * (1f - sm((hz - 0.85f) / 0.12f))
+    if (al <= 0.01f) return
+    val cy = (yTop + yBot) / 2f
+    val halfH = (yBot - yTop) / 2f
+    val pal = palette.ifEmpty { listOf(Color.White) } + Color.White
+    clipRect(left = 0f, top = yTop, right = CW, bottom = yBot) {
+        for (i in 0 until 5) {
+            val c = Offset(
+                C_X + 44f * sin(phase * (0.5f + 0.13f * i) + i * 2f) * (1f - 0.8f * hz),
+                cy + halfH * 0.9f * sin(phase * (0.37f + 0.11f * i) + i * 3f) * (1f - 0.8f * hz),
+            )
+            val col = lerp(pal[i % pal.size], MixOrange, sm(hz * 1.3f - 0.05f * i))
+            val rad = 59f + 39f * hz
+            drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.85f * al), col.copy(alpha = 0f)), center = c, radius = rad), radius = rad, center = c)
+        }
+    }
 }
 
 @Composable
-private fun SceneCanvas(
-    scene: Scene, p: Float, layers: List<Pair<Color, Float>>, color: Color,
-    phase: Float, dripPh: Float, vac: Float, valve: Boolean,
-) {
-    Canvas(Modifier.size(width = 110.dp, height = 140.dp)) {
+private fun SceneCanvas(a: SceneAnim, t: SceneTargets, layers: List<Pair<Color, Float>>) {
+    Canvas(Modifier.size(width = 110.dp, height = 175.dp)) {
         scale(size.width / CW, size.height / CH, Offset.Zero) {
-            val cup = cupPathW()
-            val h0 = C_BOT - C_TOP
-            val sumFrac = (layers.sumOf { it.second.toDouble() }.toFloat() / 100f).coerceIn(0f, 1f)
-            var topY = C_BOT
-            clipPath(cup) {
-                drawRect(Color.White.copy(alpha = 0.06f), Offset(0f, C_TOP), Size(CW, h0))
-                when (scene) {
-                    Scene.IDLE -> drawLayers(layers)
-                    Scene.LIQUID -> {
-                        topY = drawLayers(layers)
-                        val sx = C_X + 1.5f * sin(phase * 9f)
-                        drawRect(color, Offset(sx - 2.2f, 0f), Size(4.4f, topY))
-                        drawOval(color.copy(alpha = 0.6f), Offset(sx - 6f - 3f * sin(phase * 10f), topY - 2f), Size(12f + 6f * sin(phase * 10f), 4f))
-                        val a = (phase * 2.2f) % 1f
-                        drawOval(color.copy(alpha = 0.7f * (1f - a)), Offset(sx - 6f - 20f * a, topY - 1.5f - 4f * a), Size(12f + 40f * a, 3f + 8f * a), style = Stroke(width = 1.4f))
-                    }
-                    Scene.POWDER -> {
-                        topY = drawLayers(layers)
-                        val pk = 22f * (1f - sm(p * 1.1f))
-                        val mound = Path().apply { moveTo(0f, topY + 2f); lineTo(C_X - 4f, topY - pk); lineTo(C_X + 4f, topY - pk); lineTo(CW, topY + 2f); close() }
-                        drawPath(mound, AugerColor)
-                        for (i in 0 until 26) {
-                            val t = (phase * 1.5f + i / 26f) % 1f
-                            val py = 22f + (topY - pk - 22f).coerceAtLeast(0f) * t
-                            val px = C_X + (hash(i) - 0.5f) * (8f + 16f * t)
-                            drawRect(if (i % 3 != 0) AugerColor else PowderDark, Offset(px, py), Size(2.4f, 2.4f))
-                        }
-                    }
-                    Scene.MIX -> {
-                        topY = drawLayers(layers)
-                        if (p > 0f && sumFrac > 0f) {
-                            clipRect(top = topY) {
-                                val cy = (topY + C_BOT) / 2f
-                                val halfH = (C_BOT - topY) / 2f
-                                val palette = (layers.map { it.first }.ifEmpty { listOf(Color.White) }) + Color.White
-                                for (i in 0 until 5) {
-                                    val c = Offset(
-                                        C_X + 44f * sin(phase * (0.5f + 0.13f * i) + i * 2f) * (1f - 0.8f * p),
-                                        cy + halfH * 0.9f * sin(phase * (0.37f + 0.11f * i) + i * 3f) * (1f - 0.8f * p),
-                                    )
-                                    val q = (p * 1.2f - 0.05f * i).coerceIn(0f, 1f)
-                                    val col = lerp(palette[i % palette.size], MixOrange, sm(q))
-                                    val rad = 59f + 39f * p
-                                    drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.85f), col.copy(alpha = 0f)), center = c, radius = rad), radius = rad, center = c)
-                                }
-                                val u = sm((p - 0.65f) / 0.35f)
-                                if (u > 0f) drawRect(MixOrange.copy(alpha = u), Offset(0f, topY), Size(CW, C_BOT - topY))
-                            }
-                        }
-                    }
-                    Scene.DRIP -> {
-                        val surf = (C_BOT - h0 * sumFrac.coerceAtLeast(0.35f)).coerceAtLeast(96f)
-                        drawRect(MixOrange, Offset(0f, surf), Size(CW, C_BOT - surf))
-                    }
-                    Scene.UNSCREW -> {
-                        val surf = C_BOT - h0 * sumFrac.coerceAtLeast(0.4f)
-                        drawRect(MixOrange, Offset(0f, surf), Size(CW, C_BOT - surf))
-                    }
-                    Scene.DONE -> {
-                        drawRect(MixOrange, Offset(0f, C_TOP + 6f), Size(CW, h0))
-                        val s = (phase % 6f) / 6f
-                        val bx = -60f + 260f * ((s - 0.1f) / 0.5f).coerceIn(0f, 1f)
-                        val shine = Path().apply { moveTo(bx, C_TOP); lineTo(bx + 22f, C_TOP); lineTo(bx - 18f, C_BOT); lineTo(bx - 40f, C_BOT); close() }
-                        drawPath(shine, Color.White.copy(alpha = 0.25f))
-                    }
-                    Scene.VENT -> {
-                        drawRect(MixOrange, Offset(0f, C_BOT - 0.55f * h0), Size(CW, 0.55f * h0))
-                    }
-                }
-            }
+            translate(top = C_OY) { drawCupScene(a, t, layers) }
+        }
+    }
+}
 
-            // детали поверх стакана
-            when (scene) {
-                Scene.LIQUID -> {
-                    drawRect(Ink, Offset(C_X - 7f, 0f), Size(14f, 5f))
+private fun DrawScope.drawCupScene(a: SceneAnim, t: SceneTargets, layers: List<Pair<Color, Float>>) {
+    val cup = cupPathW()
+    val h0 = C_BOT - C_TOP
+    val ratio = if (t.grams > 0.01f) (a.level / t.grams).coerceIn(0f, 1.5f) else 1f
+    fun yOf(g: Float) = C_BOT - h0 * FILL * (g / 100f)
+    val segs = ArrayList<Seg>()
+    var cum = 0f
+    layers.forEach { (c, g) ->
+        val gg = g * ratio
+        if (gg > 0f) { segs += Seg(c, yOf(cum + gg), yOf(cum), c == CColor); cum += gg }
+    }
+    val topY = yOf(cum)
+    val cSeg = segs.firstOrNull { it.isC }
+    val g1Top = cSeg?.y1 ?: topY
+    val sx = C_X + 44f
+
+    clipPath(cup) {
+        drawRect(Color.White.copy(alpha = 0.06f), Offset(0f, C_TOP), Size(CW, h0))
+        segs.forEach { s ->
+            val hz = if (s.isC) a.hz2 else a.hz1
+            drawRect(lerp(s.c, MixOrange, sm((hz - 0.5f) / 0.4f)), Offset(0f, s.y0), Size(CW, s.y1 - s.y0 + 0.5f))
+        }
+        hazeBlobs(a.phase, a.hz1, g1Top, C_BOT, segs.filter { !it.isC }.map { it.c })
+        if (cSeg != null) hazeBlobs(a.phase, a.hz2, cSeg.y0, cSeg.y1, listOf(CColor))
+
+        if (a.feed > 0.01f) {
+            val al = a.feed
+            if (a.feedPowder) {
+                val pk = 22f * (1f - sm(t.frac * 1.1f))
+                val mound = Path().apply { moveTo(0f, topY + 2f); lineTo(sx - 4f, topY - pk); lineTo(sx + 4f, topY - pk); lineTo(CW, topY + 2f); close() }
+                drawPath(mound, AugerColor.copy(alpha = al))
+                for (i in 0 until 22) {
+                    val tt = (a.phase * 1.5f + i / 22f) % 1f
+                    val py = 22f + (topY - pk - 22f).coerceAtLeast(0f) * tt
+                    val px = sx + (hash(i) - 0.5f) * (8f + 14f * tt)
+                    drawRect((if (i % 3 != 0) AugerColor else PowderDark).copy(alpha = al), Offset(px, py), Size(2.4f, 2.4f))
                 }
-                Scene.POWDER -> {
-                    drawRect(Ink, Offset(C_X - 11f, 0f), Size(22f, 24f))
-                    drawRect(Color.White.copy(alpha = 0.6f), Offset(C_X - 11f, 0f), Size(22f, 24f), style = Stroke(width = 1.2f))
-                    clipRect(left = C_X - 10f, top = 0f, right = C_X + 10f, bottom = 24f) {
-                        for (k in 0 until 5) {
-                            val yy = (phase * 18f + k * 5f) % 25f
-                            drawLine(Color.White.copy(alpha = 0.75f), Offset(C_X - 10f, yy + 3f), Offset(C_X + 10f, yy - 3f), strokeWidth = 1.5f)
-                        }
-                    }
-                }
-                Scene.MIX -> {
-                    val k = abs(cos(phase * 3f))
-                    val y1 = C_BOT - 6f
-                    val y0 = y1 - 108f
-                    drawStem(y0 + 6f)
-                    drawPlate(k, y0, y1)
-                }
-                Scene.DRIP -> {
-                    val surf = (C_BOT - h0 * sumFrac.coerceAtLeast(0.35f)).coerceAtLeast(96f)
-                    val y1 = 66f
-                    drawStem(6f)
-                    drawPlate(1f, -44f, y1)
-                    val xs = floatArrayOf(-0.62f, -0.22f, 0.28f, 0.66f)
-                    val f1 = max(0.66f * cupHalf(y1), 2.5f)
-                    for (j in 0 until 4) {
-                        val s = (dripPh + j * 0.25f) % 1f
-                        val x = C_X + f1 * xs[j]
-                        if (s < 0.3f) {
-                            val r = 1f + 3f * sm(s / 0.3f)
-                            drawOval(MixOrange, Offset(x - r * 0.8f, y1 + r * 0.8f - r * 1.1f), Size(r * 1.6f, r * 2.2f))
-                        } else if (s < 0.55f) {
-                            val u = (s - 0.3f) / 0.25f
-                            val y = y1 + 4f + (surf - y1 - 8f) * u * u
-                            drawOval(MixOrange, Offset(x - 2.6f, y - 3.6f), Size(5.2f, 7.2f))
-                        } else {
-                            val a = (s - 0.55f) / 0.45f
-                            drawOval(Color.White.copy(alpha = 0.7f * (1f - a)), Offset(x - 4f - 22f * a, surf + 2f - 1.5f - 5f * a), Size(8f + 44f * a, 3f + 10f * a), style = Stroke(width = 1.4f))
-                        }
-                    }
-                }
-                Scene.UNSCREW -> {
-                    val u = p
-                    val rot = sm(minOf(1f, u / 0.55f))
-                    val a = -rot * 4f * PI.toFloat()
-                    val lift = sm((u - 0.62f) / 0.3f) * 150f
-                    val y1 = C_BOT - 4f
-                    val y0 = y1 - 100f
-                    drawPlate(abs(cos(a)), y0, y1)
-                    val hubTop = y0 - 8f
-                    drawRect(Ink, Offset(C_X - 7f, hubTop), Size(14f, 10f))
-                    drawRect(Color.White.copy(alpha = 0.6f), Offset(C_X - 7f, hubTop), Size(14f, 10f), style = Stroke(width = 1.2f))
-                    val sb = hubTop + 2f - lift
-                    drawRect(Color(0xFF8A8F99), Offset(C_X - 4.5f, -10f), Size(9f, sb + 10f))
-                    for (k in 0 until 4) drawLine(Color.White.copy(alpha = 0.7f), Offset(C_X - 4.5f, sb - 3f - k * 4f), Offset(C_X + 4.5f, sb - k * 4f), strokeWidth = 1f)
-                    if (u < 0.55f) {
-                        val a0 = 198f + a * 0.4f * 180f / PI.toFloat()
-                        drawArc(Color.White.copy(alpha = 0.85f), a0, 69f, false, Offset(C_X - 26f, 0f), Size(52f, 52f), style = Stroke(width = 2f))
-                    }
-                }
-                Scene.DONE -> {
-                    val s = (phase % 6f) / 6f
-                    val g = 0.5f + 0.5f * sin(phase * 3f)
-                    drawPath(cup, Color(0xFFFFC878).copy(alpha = 0.25f + 0.35f * g), style = Stroke(width = 6f))
-                    val cp = sm((s - 0.15f) / 0.25f)
-                    drawCircle(Ink.copy(alpha = 0.55f), radius = 26f * cp, center = Offset(C_X, 92f))
-                    val len = ((s - 0.25f) / 0.2f).coerceIn(0f, 1f) * 2f
-                    if (len > 0f) {
-                        val p0 = Offset(C_X - 11f, 92f); val p1 = Offset(C_X - 3f, 101f); val p2 = Offset(C_X + 12f, 83f)
-                        val ck = Path().apply {
-                            moveTo(p0.x, p0.y)
-                            val a1 = minOf(1f, len)
-                            lineTo(p0.x + (p1.x - p0.x) * a1, p0.y + (p1.y - p0.y) * a1)
-                            if (len > 1f) { val a2 = len - 1f; lineTo(p1.x + (p2.x - p1.x) * a2, p1.y + (p2.y - p1.y) * a2) }
-                        }
-                        drawPath(ck, OkGreen, style = Stroke(width = 5f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-                    }
-                    clipPath(cup) {
-                        for (i in 0 until 7) {
-                            val a = ((s - 0.3f - i * 0.05f) / 0.3f).coerceIn(0f, 1f)
-                            if (a > 0f && a < 1f) drawCircle(Color.White.copy(alpha = 1f - a), radius = 2.5f, center = Offset(30f + hash(i + 3) * 110f, 150f - a * 90f))
-                        }
-                    }
-                }
-                Scene.VENT -> {
-                    val hw = 76f
-                    val dh = 52f * (1f - 0.12f * vac)
-                    val dome = Path().apply { arcTo(Rect(C_X - hw, C_TOP - dh, C_X + hw, C_TOP + dh), 180f, 180f, true); close() }
-                    drawPath(dome, Color(0xFF8CBEFF).copy(alpha = 0.14f))
-                    drawPath(dome, Color(0xFF8CBEFF).copy(alpha = 0.8f), style = Stroke(width = 1.6f))
-                    val gray = Color.White.copy(alpha = 0.55f)
-                    val top = C_TOP - dh
-                    drawLine(gray, Offset(C_X + 30f, top + 8f), Offset(C_X + 30f, 3f), strokeWidth = 2f)
-                    drawLine(gray, Offset(C_X + 30f, 3f), Offset(CW - 4f, 3f), strokeWidth = 2f)
-                    drawLine(gray, Offset(C_X - 35f, top + 4f), Offset(C_X - 35f, 3f), strokeWidth = 2f)
-                    drawLine(gray, Offset(4f, 3f), Offset(C_X - 35f, 3f), strokeWidth = 2f)
-                    drawRect(if (valve) OkGreen else gray, Offset(C_X - 40f, top + 4f), Size(10f, 8f))
-                    if (!valve && vac > 0.05f) {
-                        for (i in 0 until 5) {
-                            val t = (phase * 1.2f + i / 5f) % 1f
-                            val o = if (t < 0.4f) Offset(C_X + 30f, top + 8f - (top + 5f) * (t / 0.4f)) else Offset(C_X + 30f + (CW - 4f - C_X - 30f) * ((t - 0.4f) / 0.6f), 3f)
-                            drawCircle(Color.White.copy(alpha = 0.8f), 2f, o)
-                        }
-                    }
-                    if (valve) {
-                        for (i in 0 until 5) {
-                            val t = (phase * 1.2f + i / 5f) % 1f
-                            val o = if (t < 0.6f) Offset(4f + (C_X - 39f) * (t / 0.6f), 3f) else Offset(C_X - 35f, 3f + (top + 5f) * ((t - 0.6f) / 0.4f))
-                            drawCircle(OkGreen, 2f, o)
-                        }
-                    }
-                }
-                else -> {}
+            } else {
+                val col = a.feedColor
+                val x = sx + 1.5f * sin(a.phase * 9f)
+                drawRect(col.copy(alpha = al), Offset(x - 2.2f, 6f), Size(4.4f, (topY - 6f).coerceAtLeast(0f)))
+                drawOval(col.copy(alpha = 0.6f * al), Offset(x - 6f - 3f * sin(a.phase * 10f), topY - 2f), Size(12f + 6f * sin(a.phase * 10f), 4f))
+                val r = (a.phase * 2.2f) % 1f
+                drawOval(col.copy(alpha = 0.7f * (1f - r) * al), Offset(x - 6f - 20f * r, topY - 1.5f - 4f * r), Size(12f + 40f * r, 3f + 8f * r), style = Stroke(width = 1.4f))
             }
-            drawPath(cup, Color.White.copy(alpha = 0.55f), style = Stroke(width = 2f))
+        }
+        if (t.scene == Scene.DONE && a.doneT > 0f) {
+            val s = (a.doneT % 6f) / 6f
+            val bx = -60f + 260f * ((s - 0.1f) / 0.5f).coerceIn(0f, 1f)
+            val shine = Path().apply { moveTo(bx, C_TOP); lineTo(bx + 22f, C_TOP); lineTo(bx - 18f, C_BOT); lineTo(bx - 40f, C_BOT); close() }
+            clipRect(left = 0f, top = topY, right = CW, bottom = C_BOT) { drawPath(shine, Color.White.copy(alpha = 0.25f)) }
+        }
+    }
+
+    // насадки подачи
+    if (a.feed > 0.01f) {
+        val al = a.feed
+        if (a.feedPowder) {
+            drawRect(Ink.copy(alpha = al), Offset(sx - 11f, -14f), Size(22f, 24f))
+            drawRect(Color.White.copy(alpha = 0.6f * al), Offset(sx - 11f, -14f), Size(22f, 24f), style = Stroke(width = 1.2f))
+            clipRect(left = sx - 10f, top = -14f, right = sx + 10f, bottom = 10f) {
+                for (k in 0 until 5) {
+                    val yy = -14f + (a.phase * 18f + k * 5f) % 25f
+                    drawLine(Color.White.copy(alpha = 0.75f * al), Offset(sx - 10f, yy + 3f), Offset(sx + 10f, yy - 3f), strokeWidth = 1.5f)
+                }
+            }
+        } else {
+            drawRect(Ink.copy(alpha = al), Offset(sx - 7f, -6f), Size(14f, 12f))
+        }
+    }
+
+    // мешалка: один размер, плавный подъём и спуск
+    val up = 6f
+    val dn = C_BOT - 6f
+    val y1 = up + (dn - up) * sm(a.low)
+    val y0 = y1 - PLATE_H
+    val ang = a.angle - a.unRot * 4f * PI.toFloat()
+    val stemBottom = y0 - 8f - a.lift + 2f
+    if (a.lift < 168f) {
+        drawRect(ShaftGray, Offset(C_X - 4.5f, -C_OY - 10f), Size(9f, stemBottom + C_OY + 10f))
+        for (k in 0 until 4) drawLine(Color.White.copy(alpha = 0.7f), Offset(C_X - 4.5f, stemBottom - 3f - k * 4f), Offset(C_X + 4.5f, stemBottom - k * 4f), strokeWidth = 1f)
+    }
+    drawPlate(abs(cos(ang)), y1)
+    drawRect(Ink, Offset(C_X - 7f, y0 - 8f), Size(14f, 10f))
+    drawRect(Color.White.copy(alpha = 0.6f), Offset(C_X - 7f, y0 - 8f), Size(14f, 10f), style = Stroke(width = 1.2f))
+
+    // капли стекания
+    if (a.drops > 0.01f) {
+        val sf = maxOf(topY, y1 + 14f)
+        val xs = floatArrayOf(-0.62f, -0.22f, 0.28f, 0.66f)
+        for (j in 0 until 4) {
+            val s = (a.dripPh + j * 0.25f) % 1f
+            val x = C_X + PLATE_BOT_HALF * xs[j]
+            val col = MixOrange.copy(alpha = a.drops)
+            if (s < 0.3f) {
+                val r = 1f + 3f * sm(s / 0.3f)
+                drawOval(col, Offset(x - r * 0.8f, y1 + r * 0.8f - r * 1.1f), Size(r * 1.6f, r * 2.2f))
+            } else if (s < 0.55f) {
+                val u = (s - 0.3f) / 0.25f
+                val y = y1 + 4f + (sf - y1 - 8f) * u * u
+                drawOval(col, Offset(x - 2.6f, y - 3.6f), Size(5.2f, 7.2f))
+            } else {
+                val r = (s - 0.55f) / 0.45f
+                drawOval(Color.White.copy(alpha = 0.7f * (1f - r) * a.drops), Offset(x - 4f - 22f * r, sf + 2f - 1.5f - 5f * r), Size(8f + 44f * r, 3f + 10f * r), style = Stroke(width = 1.4f))
+            }
+        }
+    }
+
+    drawPath(cup, Color.White.copy(alpha = 0.55f), style = Stroke(width = 2f))
+
+    if (t.scene == Scene.DONE && a.doneT > 0f) {
+        val fade = sm(a.doneT / 0.6f)
+        val g = 0.5f + 0.5f * sin(a.phase * 3f)
+        drawPath(cup, Color(0xFFFFC878).copy(alpha = (0.25f + 0.35f * g) * fade), style = Stroke(width = 6f))
+        val cp = sm((a.doneT - 0.5f) / 1.2f)
+        drawCircle(Ink.copy(alpha = 0.55f), radius = 26f * cp, center = Offset(C_X, 125f))
+        val len = ((a.doneT - 1.2f) / 1.2f).coerceIn(0f, 1f) * 2f
+        if (len > 0f) {
+            val p0 = Offset(C_X - 11f, 125f); val p1 = Offset(C_X - 3f, 134f); val p2 = Offset(C_X + 12f, 116f)
+            val ck = Path().apply {
+                moveTo(p0.x, p0.y)
+                val a1 = minOf(1f, len)
+                lineTo(p0.x + (p1.x - p0.x) * a1, p0.y + (p1.y - p0.y) * a1)
+                if (len > 1f) { val a2 = len - 1f; lineTo(p1.x + (p2.x - p1.x) * a2, p1.y + (p2.y - p1.y) * a2) }
+            }
+            drawPath(ck, OkGreen, style = Stroke(width = 5f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
         }
     }
 }
