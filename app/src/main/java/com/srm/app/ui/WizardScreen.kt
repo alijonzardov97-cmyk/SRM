@@ -31,6 +31,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -50,6 +51,7 @@ import com.srm.app.AppViewModel
 import com.srm.app.ble.LinkState
 import com.srm.app.ble.Node
 import com.srm.app.machine.Calibrator
+import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.abs
 
@@ -93,6 +95,16 @@ fun WizardScreen(vm: AppViewModel) {
     var startedAt by remember { mutableLongStateOf(0L) }
     var prevRate by remember { mutableStateOf<Float?>(null) }
     var revs by remember { mutableStateOf("") }
+    var knownG by remember { mutableStateOf("100") }
+    // вес считается стабильным, если не менялся больше чем на 0,2 г в течение 1,5 с
+    var refW by remember { mutableFloatStateOf(0f) }
+    var stableMs by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(st.weightG) { if (abs(st.weightG - refW) > 0.2f) refW = st.weightG }
+    LaunchedEffect(refW) {
+        stableMs = 0L
+        while (true) { delay(200); stableMs += 200 }
+    }
+    val stable = stableMs >= 1500L
 
     LaunchedEffect(Unit) { vm.calibrator.clearMessage() }
     DisposableEffect(Unit) {
@@ -195,6 +207,7 @@ fun WizardScreen(vm: AppViewModel) {
                 StepBody(
                     step, acted, startedAt, prevRate, calib, marks, cui.node, cui.secondsLeft, cui.message, st.weightG, st.vacuumKpa, fgText,
                     revs, { revs = it.replace(',', '.') }, canStart, !demo && !alarm,
+                    stable = stable, knownG = knownG, onKnownG = { knownG = it.filter { c -> c.isDigit() } },
                     onStartFg = { vm.fgCalStart() },
                 )
             }
@@ -221,7 +234,7 @@ fun WizardScreen(vm: AppViewModel) {
                     when (step.kind) {
                         Kind.TARE -> if (!acted) PrimaryButton("Тарировать", enabled = canStart) { vm.tareScale(); acted = true }
                         else PrimaryButton(nextTitle) { next() }
-                        Kind.SCALE -> if (!acted) PrimaryButton("Применить масштаб", enabled = canStart) { vm.calibrateScale(100); acted = true }
+                        Kind.SCALE -> if (!acted) PrimaryButton("Применить масштаб", enabled = canStart && (knownG.toIntOrNull() ?: 0) > 0) { vm.calibrateScale(knownG.toIntOrNull() ?: 100); acted = true }
                         else PrimaryButton(nextTitle) { next() }
                         Kind.VAC -> if (!acted) PrimaryButton("Обнулить", enabled = canStart) { vm.zeroVacuum(); acted = true }
                         else PrimaryButton(nextTitle) { next() }
@@ -270,20 +283,46 @@ private fun StepBody(
     step: WStep, acted: Boolean, startedAt: Long, prevRate: Float?,
     calib: Map<Node, com.srm.app.data.CalibEntry>, marks: Map<String, Long>,
     runningNode: Node?, secondsLeft: Int, message: String?, weight: Float, vacuum: Float, fgText: String,
-    revs: String, onRevs: (String) -> Unit, canStart: Boolean, fgAllowed: Boolean, onStartFg: () -> Unit,
+    revs: String, onRevs: (String) -> Unit, canStart: Boolean, fgAllowed: Boolean,
+    stable: Boolean, knownG: String, onKnownG: (String) -> Unit, onStartFg: () -> Unit,
 ) {
+    val nodeResult = step.kind == Kind.NODE && runningNode != step.node && acted && (calib[step.node!!]?.at ?: 0L) >= startedAt
     GlassCard {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!nodeResult) {
+                when (step.kind) {
+                    Kind.TARE -> WizardArt(ArtKind.SCALE_EMPTY)
+                    Kind.SCALE -> WizardArt(ArtKind.SCALE_WEIGHT)
+                    Kind.VAC -> WizardArt(ArtKind.GAUGE)
+                    Kind.FG -> WizardArt(ArtKind.MIXER)
+                    Kind.NODE -> {
+                        val running = runningNode == step.node
+                        val lvl = if (running) 0.12f + 0.8f * (1f - secondsLeft.toFloat() / Calibrator.RUN_SECONDS) else 0.3f
+                        WizardArt(ArtKind.CUP, color = levelColor(step.node!!), level = lvl)
+                    }
+                }
+            }
             Text(step.title, color = SrmColors.Text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             when (step.kind) {
                 Kind.TARE -> {
                     Text("Уберите всё с платформы весов: платформа должна быть пустой.", color = SrmColors.Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
-                    Chip("Вес ${fmtG(weight)}", true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Chip("Вес ${fmtG(weight)}", true)
+                        Chip(if (stable) "Стабильно" else "Меняется", stable)
+                    }
                     if (acted) DoneLine("Тара задана")
                 }
                 Kind.SCALE -> {
-                    Text("Поставьте гирю 100 г в центр платформы (после тары) и дождитесь, когда показание перестанет меняться.", color = SrmColors.Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
-                    Chip("Вес ${fmtG(weight)}", true)
+                    Text("Поставьте гирю в центр платформы (после тары) и дождитесь, когда показание перестанет меняться.", color = SrmColors.Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Chip("Вес ${fmtG(weight)}", true)
+                        Chip(if (stable) "Стабильно" else "Меняется", stable)
+                    }
+                    OutlinedTextField(
+                        knownG, onKnownG, label = { Text("Масса груза, г") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        supportingText = { Text("Нет гири 100 г: возьмите любой известный груз и введите его массу", fontSize = 11.sp) },
+                    )
                     if (acted) DoneLine("Масштаб задан")
                 }
                 Kind.VAC -> {
