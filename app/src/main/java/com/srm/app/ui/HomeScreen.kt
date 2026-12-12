@@ -97,7 +97,7 @@ fun HomeScreen(vm: AppViewModel, onConnect: () -> Unit) {
                     }
                 } else {
                     TextButton(onClick = onConnect) {
-                        Text(if (link == LinkState.IDLE) "Найти плату" else "Поиск…", color = SrmColors.Accent, fontWeight = FontWeight.Bold)
+                        Text(if (link == LinkState.IDLE) "Найти прибор" else "Поиск…", color = SrmColors.Accent, fontWeight = FontWeight.Bold)
                     }
                 }
             }
