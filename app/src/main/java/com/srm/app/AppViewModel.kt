@@ -101,8 +101,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val alarm: StateFlow<Boolean> = _alarm.asStateFlow()
     private var alarmJob: kotlinx.coroutines.Job? = null
 
+    private var ledJob: kotlinx.coroutines.Job? = null
+
     private fun raiseAlarm() {
         _alarm.value = true
+        // красный светодиод на приборе мигает, пока тревога не сброшена (плата гасит его сама, если команды перестали приходить)
+        ledJob?.cancel()
+        ledJob = viewModelScope.launch {
+            while (_alarm.value) {
+                ble.send(SrmProtocol.command(SrmProtocol.CMD_SET, Node.LED.id, -100))
+                kotlinx.coroutines.delay(500)
+            }
+        }
         alarmJob?.cancel()
         alarmJob = viewModelScope.launch {
             while (_alarm.value) {
@@ -114,6 +124,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun resetAlarm() {
         _alarm.value = false
+        ledJob?.cancel()
+        ledJob = null
+        ble.send(SrmProtocol.command(SrmProtocol.CMD_SET, Node.LED.id, 0))
         alarmJob?.cancel()
         alarmJob = null
         runner.reset()
