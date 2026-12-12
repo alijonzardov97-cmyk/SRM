@@ -25,10 +25,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
-enum class Screen { Home, Recipes, Batch, Dosing, Service, Menu, Calib, Test, Firmware, Process, About }
+enum class Screen { Home, Recipes, Batch, Dosing, Service, Menu, Calib, Test, Firmware, Process, About, Wizard }
 
 /** Экраны меню: вкладка «Меню» подсвечена на всех. */
-val MENU_SCREENS = setOf(Screen.Menu, Screen.Calib, Screen.Test, Screen.Firmware, Screen.Process, Screen.About)
+val MENU_SCREENS = setOf(Screen.Menu, Screen.Calib, Screen.Test, Screen.Firmware, Screen.Process, Screen.About, Screen.Wizard)
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val store = Store(app)
@@ -178,6 +178,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (cur == Screen.Test) tester.cancel()
         _screen.value = when {
             cur == Screen.Dosing -> Screen.Batch
+            cur == Screen.Wizard -> Screen.Calib
             cur in MENU_SCREENS && cur != Screen.Menu -> Screen.Menu
             else -> Screen.Home
         }
