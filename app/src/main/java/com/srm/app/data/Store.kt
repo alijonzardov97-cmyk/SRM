@@ -21,7 +21,7 @@ class Store(ctx: Context) {
                     id = o.getString("id"), name = o.getString("name"), formula = o.optString("formula"),
                     colorHex = o.getLong("color"), a = o.getDouble("a").toFloat(), b = o.getDouble("b").toFloat(),
                     c = o.getDouble("c").toFloat(), favorite = o.optBoolean("fav"),
-                    lastUsed = o.optLong("used"), mixSec = o.optInt("mix", 180),
+                    lastUsed = o.optLong("used"), mixSec = o.optInt("mix", 180), molecule = o.optInt("mol", -1),
                 )
             }
         }.getOrElse { Recipe.defaults() }.ifEmpty { Recipe.defaults() }
@@ -32,7 +32,7 @@ class Store(ctx: Context) {
         list.forEach {
             arr.put(JSONObject().put("id", it.id).put("name", it.name).put("formula", it.formula)
                 .put("color", it.colorHex).put("a", it.a.toDouble()).put("b", it.b.toDouble())
-                .put("c", it.c.toDouble()).put("fav", it.favorite).put("used", it.lastUsed).put("mix", it.mixSec))
+                .put("c", it.c.toDouble()).put("fav", it.favorite).put("used", it.lastUsed).put("mix", it.mixSec).put("mol", it.molecule))
         }
         p.edit().putString("recipes", arr.toString()).apply()
     }

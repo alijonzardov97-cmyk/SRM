@@ -192,12 +192,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleFavorite(id: String) = mutateRecipes { list -> list.map { if (it.id == id) it.copy(favorite = !it.favorite) else it } }
 
-    fun addRecipe(name: String, a: Float, b: Float, c: Float) = mutateRecipes { list ->
-        list + Recipe("r${System.currentTimeMillis()}", name, "", 0xFF8793FF, a, b, c)
+    fun addRecipe(name: String, a: Float, b: Float, c: Float, molecule: Int = -1) = mutateRecipes { list ->
+        list + Recipe("r${System.currentTimeMillis()}", name, "", 0xFF8793FF, a, b, c, molecule = molecule)
     }
 
-    fun updateRecipe(id: String, name: String, a: Float, b: Float, c: Float) = mutateRecipes { list ->
-        list.map { if (it.id == id) it.copy(name = name, a = a, b = b, c = c) else it }
+    fun updateRecipe(id: String, name: String, a: Float, b: Float, c: Float, molecule: Int = -1) = mutateRecipes { list ->
+        list.map { if (it.id == id) it.copy(name = name, a = a, b = b, c = c, molecule = molecule) else it }
     }
 
     fun deleteRecipe(id: String) = mutateRecipes { list ->

@@ -14,6 +14,7 @@ data class Recipe(
     val favorite: Boolean = false,
     val lastUsed: Long = 0L,
     val mixSec: Int = 180,
+    val molecule: Int = -1,   // номер картинки молекулы; -1 = подбирается сама
 ) {
     val base: Float get() = 100f - a - b - c
     val componentCount: Int get() = listOf(a, b, c, base).count { it > 0.001f }

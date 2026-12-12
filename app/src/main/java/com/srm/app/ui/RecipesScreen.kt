@@ -1,6 +1,11 @@
 package com.srm.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -104,9 +109,9 @@ fun RecipesScreen(vm: AppViewModel) {
             }
         }
     }
-    if (creating) RecipeDialog(null, onDismiss = { creating = false }) { n, a, b, c -> vm.addRecipe(n, a, b, c); creating = false }
+    if (creating) RecipeDialog(null, onDismiss = { creating = false }) { n, a, b, c, m -> vm.addRecipe(n, a, b, c, m); creating = false }
     editing?.let { r ->
-        RecipeDialog(r, onDismiss = { editing = null }) { n, a, b, c -> vm.updateRecipe(r.id, n, a, b, c); editing = null }
+        RecipeDialog(r, onDismiss = { editing = null }) { n, a, b, c, m -> vm.updateRecipe(r.id, n, a, b, c, m); editing = null }
     }
     deleting?.let { r ->
         AlertDialog(
@@ -154,8 +159,9 @@ private fun RecipeTile(r: Recipe, canDelete: Boolean, onOpen: () -> Unit, onFav:
 }
 
 @Composable
-private fun RecipeDialog(initial: Recipe?, onDismiss: () -> Unit, onCreate: (String, Float, Float, Float) -> Unit) {
+private fun RecipeDialog(initial: Recipe?, onDismiss: () -> Unit, onCreate: (String, Float, Float, Float, Int) -> Unit) {
     var name by remember { mutableStateOf(initial?.name ?: "") }
+    var mol by remember { mutableStateOf(initial?.let { moleculeIndexFor(it) } ?: 0) }
     var a by remember { mutableStateOf(initial?.let { fmt1(it.a) } ?: "") }
     var b by remember { mutableStateOf(initial?.let { fmt1(it.b) } ?: "") }
     var c by remember { mutableStateOf(initial?.let { fmt1(it.c) } ?: "") }
@@ -171,8 +177,9 @@ private fun RecipeDialog(initial: Recipe?, onDismiss: () -> Unit, onCreate: (Str
         onDismissRequest = onDismiss,
         title = { Text(if (initial == null) "Новый рецепт" else "Изменить рецепт") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text("Название") }, singleLine = true)
+                MoleculePicker(mol) { mol = it }
                 val kb = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 OutlinedTextField(a, { a = it }, label = { Text("Компонент A, г") }, singleLine = true, keyboardOptions = kb)
                 OutlinedTextField(b, { b = it }, label = { Text("Компонент B, г") }, singleLine = true, keyboardOptions = kb)
@@ -188,7 +195,25 @@ private fun RecipeDialog(initial: Recipe?, onDismiss: () -> Unit, onCreate: (Str
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onCreate(name.trim(), num(a), num(b), num(c)) }, enabled = valid) { Text(if (initial == null) "Создать" else "Сохранить") } },
+        confirmButton = { TextButton(onClick = { onCreate(name.trim(), num(a), num(b), num(c), mol) }, enabled = valid) { Text(if (initial == null) "Создать" else "Сохранить") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
     )
+}
+
+/** Выбор картинки молекулы для рецепта: ряд миниатюр, выбранная с рамкой. */
+@Composable
+private fun MoleculePicker(selected: Int, onSelect: (Int) -> Unit) {
+    Text("Молекула: ${moleculeName(selected)}", color = SrmColors.Muted, fontSize = 12.sp)
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (i in 0 until MOLECULE_COUNT) {
+            val shape = RoundedCornerShape(14.dp)
+            Box(
+                Modifier.size(62.dp).clip(shape)
+                    .background(Brush.verticalGradient(listOf(Color(0xFF2F3645), Color(0xFF1B202B))))
+                    .border(2.dp, if (i == selected) SrmColors.Accent else Color.Transparent, shape)
+                    .clickable { onSelect(i) },
+                contentAlignment = Alignment.Center,
+            ) { StaticMolecule(i, 52.dp) }
+        }
+    }
 }
