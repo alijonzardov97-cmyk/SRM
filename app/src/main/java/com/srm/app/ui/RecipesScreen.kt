@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -125,9 +126,8 @@ private fun RecipeTile(r: Recipe, canDelete: Boolean, onOpen: () -> Unit, onFav:
         Color(0xFF5AA9FF) to r.a, Color(0xFF4FD1B5) to r.b, Color(0xFFFFA95C) to r.c, Color(0xFFE9E2D0) to r.base,
     )
     Column(Modifier.clip(RoundedCornerShape(18.dp)).background(SrmColors.Card).clickable(onClick = onOpen)) {
-        Box(Modifier.fillMaxWidth().height(104.dp).background(Color(r.colorHex))) {
-            val mol = moleculeOf(r.formula)
-            if (mol != null) Molecule(mol.sheet, 92.dp, Modifier.align(Alignment.Center))
+        Box(Modifier.fillMaxWidth().height(112.dp).background(Brush.verticalGradient(listOf(Color(0xFF2F3645), Color(0xFF1B202B))))) {
+            StaticMolecule(moleculeIndexFor(r), 100.dp, Modifier.align(Alignment.Center))
             Text(chem(r.formula), color = Color.White.copy(alpha = 0.9f), fontSize = 11.sp, fontWeight = FontWeight.Bold,
                 letterSpacing = 0.3.sp, modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 7.dp))
             Box(Modifier.align(Alignment.TopStart)) {

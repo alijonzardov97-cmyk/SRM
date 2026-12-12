@@ -42,27 +42,28 @@ fun BatchScreen(vm: AppViewModel) {
     val calib by vm.calib.collectAsState()
     val link by vm.ble.link.collectAsState()
     val st by vm.ble.state.collectAsState()
+    val inv by vm.inventory.collectAsState()
+    val settings by vm.settings.collectAsState()
     val r = recipes.firstOrNull { it.id == selId } ?: recipes.first()
     val ready = link == LinkState.READY
     val rows = ORDER.filter { r.grams(it) > 0.001f }
-    val uncal = rows.filter { calib[it] == null }
     val busyReason by vm.busy.collectAsState()
-    // с компонентом C мешалку надо парковать перед подъёмом, а для этого нужен задан нулевой угол (после каждого включения питания его надо задавать заново)
-    val needZero = r.grams(Node.PUMP_C) > 0.001f && ready && !st.zeroValid
+    // проверки пересчитываются на каждое изменение состояния платы, запасов и калибровки
+    val checks = buildChecks(r, ready, st, inv, calib, settings) { vm.refill(it) }
+    val badCount = checks.count { it.level == CheckLevel.BAD }
+    val minutes = estimateMinutes(r, calib, settings)
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ScreenTitle("Новая партия")
-        val mol = moleculeOf(r.formula)
-        Column(Modifier.fillMaxWidth().height(200.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            if (mol != null) Molecule(mol.sheet, 150.dp)
-            else Box(Modifier.width(126.dp).height(126.dp).clip(CircleShape).background(Color(r.colorHex)))
+        Column(Modifier.fillMaxWidth().height(224.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            StaticMolecule(moleculeIndexFor(r), 172.dp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(r.name, color = SrmColors.Text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                 TextButton(onClick = { vm.go(Screen.Recipes) }) { Text("Сменить", color = SrmColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
             }
             if (r.formula.isNotBlank()) {
-                Text(chem(r.formula) + (mol?.let { " · " + it.name } ?: ""), color = SrmColors.Muted, fontSize = 12.sp, letterSpacing = 0.3.sp)
+                Text(chem(r.formula), color = SrmColors.Muted, fontSize = 12.sp, letterSpacing = 0.3.sp)
             }
         }
         GlassCard {
@@ -93,20 +94,13 @@ fun BatchScreen(vm: AppViewModel) {
                 Text(fmtG(rows.sumOf { r.grams(it).toDouble() }.toFloat()), color = SrmColors.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip(if (ready) "Связь" else "Нет связи", ready, Modifier.weight(1f))
-            Chip(if (ready) "Весы ${fmt1(st.weightG)} г" else "Весы —", ready, Modifier.weight(1f))
-            Chip(if (ready) "${fmt1(st.vacuumKpa)} кПа" else "Вакуум —", ready, Modifier.weight(1f))
-        }
-        if (uncal.isNotEmpty()) {
-            Text("Не откалибровано: ${uncal.joinToString { componentName(it).substringBefore(" (") }}. Дозирование пойдёт с типовой скоростью, это дольше.",
-                color = SrmColors.PumpC, fontSize = 12.sp)
-        }
-        if (needZero) {
-            Text("Нулевое положение мешалки не задано. На приборе нажмите «вниз», установите мешалку как нужно, затем «вверх». Ноль сбрасывается при каждом выключении питания.",
-                color = SrmColors.Danger, fontSize = 13.sp)
-        }
+        PreflightCard(checks, minutes)
+        Text("Проверьте вручную: стакан на весах, колпак надет, трубки опущены в ёмкости.", color = SrmColors.Muted, fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 2.dp))
         busyReason?.let { Text("$it: новая партия недоступна", color = SrmColors.Danger, fontSize = 13.sp) }
-        PrimaryButton("Начать смешивание", enabled = ready && !needZero && busyReason == null) { vm.startBatch() }
+        if (badCount > 0 && busyReason == null) {
+            Text("Исправьте красные пункты ($badCount), чтобы начать", color = SrmColors.Danger, fontSize = 13.sp)
+        }
+        PrimaryButton("Начать смешивание", enabled = badCount == 0 && busyReason == null) { vm.startBatch() }
     }
 }
