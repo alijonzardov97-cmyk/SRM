@@ -74,7 +74,18 @@ data class Settings(
     val slowPercent: Int = 35,
     val stallSeconds: Int = 6,
     val sound: Boolean = true,
+    val retractA: Int = 20,             // откачка остатка из трубки после дозировки, десятые доли секунды (20 = 2,0 с); 0 = выключена
+    val retractB: Int = 20,
+    val retractC: Int = 20,
 ) {
+    /** Время обратного хода насоса после дозировки, мс. */
+    fun retractMs(node: Node): Long = when (node) {
+        Node.PUMP_A -> retractA
+        Node.PUMP_B -> retractB
+        Node.PUMP_C -> retractC
+        else -> 0
+    } * 100L
+
     fun capacity(node: Node): Float = when (node) {
         Node.PUMP_A -> capA
         Node.PUMP_B -> capB

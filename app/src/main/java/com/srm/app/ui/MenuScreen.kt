@@ -156,6 +156,14 @@ fun ProcessScreen(vm: AppViewModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ScreenTitle("Параметры процесса", onBack = { vm.back() })
         GlassCard {
+            Text("Откачка остатка из трубки", color = SrmColors.Muted, fontSize = 13.sp)
+            Text("После дозировки насос крутится назад, жидкость из трубки уходит обратно в ёмкость и не капает в стакан. 0 отключает откачку.",
+                color = SrmColors.Muted, fontSize = 12.sp)
+            TenthsStepper("Насос A, с", s.retractA, 5, 0..100) { v -> vm.updateSettings { it.copy(retractA = v) } }
+            TenthsStepper("Насос B, с", s.retractB, 5, 0..100) { v -> vm.updateSettings { it.copy(retractB = v) } }
+            TenthsStepper("Насос C, с", s.retractC, 5, 0..100) { v -> vm.updateSettings { it.copy(retractC = v) } }
+        }
+        GlassCard {
             Text("Настройки калибровок и дозирования", color = SrmColors.Muted, fontSize = 13.sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Звуки (старт, конец, авария)", color = SrmColors.Text, fontSize = 14.sp, modifier = Modifier.weight(1f))
@@ -246,6 +254,18 @@ fun AboutScreen(vm: AppViewModel) {
             ) { Text(if (demo) "Выключить демо" else "Включить демо", fontWeight = FontWeight.Bold) }
         }
 
+    }
+}
+
+/** Значение в десятых долях секунды, показывается как «2,0». */
+@Composable
+internal fun TenthsStepper(label: String, tenths: Int, step: Int, range: IntRange, onChange: (Int) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = SrmColors.Text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        OutlinedButton(onClick = { onChange((tenths - step).coerceIn(range)) }) { Text("−", color = SrmColors.Text) }
+        Text(fmt1(tenths / 10f), color = SrmColors.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 12.dp))
+        OutlinedButton(onClick = { onChange((tenths + step).coerceIn(range)) }) { Text("+", color = SrmColors.Text) }
     }
 }
 
