@@ -157,11 +157,14 @@ val MOLECULE_COUNT = 6
 
 fun moleculeName(index: Int): String = MOLS[Math.floorMod(index, MOLS.size)].name
 
-/** Какая молекула у рецепта: по формуле, если она известна (кофеин, бензол), иначе стабильно по id. */
-fun moleculeIndexFor(r: Recipe): Int = when (r.formula) {
-    "C8H10N4O2" -> 0
-    "C6H6" -> 1
-    else -> abs(r.id.hashCode()) % MOLECULE_COUNT
+/** Какая молекула у рецепта: выбранная вручную, иначе по формуле (кофеин, бензол), иначе стабильно по id. */
+fun moleculeIndexFor(r: Recipe): Int {
+    if (r.molecule in 0 until MOLECULE_COUNT) return r.molecule
+    return when (r.formula) {
+        "C8H10N4O2" -> 0
+        "C6H6" -> 1
+        else -> abs(r.id.hashCode()) % MOLECULE_COUNT
+    }
 }
 
 private const val R_HEAVY = 0.34f
