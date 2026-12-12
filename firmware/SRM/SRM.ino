@@ -30,6 +30,9 @@ struct OtaMsg { uint8_t type; uint32_t a, b; uint16_t len; uint8_t d[240]; };
 enum OtaType : uint8_t { OTA_BEGIN = 1, OTA_DATA = 2, OTA_END = 3, OTA_ABORT = 4 };
 
 constexpr uint32_t WATCHDOG_MS = 1500;
+constexpr int      LED_BLUE_PCT = 100;      // яркость синего светодиода «всё хорошо», %
+constexpr uint32_t LED_BLINK_MS = 250;      // полупериод мигания красного
+constexpr uint32_t ALARM_HOLD_MS = 1500;    // красный от команды приложения гаснет сам, если команда не повторяется
 constexpr uint32_t STATE_PERIOD_MS = 200;
 constexpr uint32_t LIFT_MAX_MS = 30000;     // страховка: подъём не дольше этого без концевика
 
@@ -208,6 +211,9 @@ static void setValve(bool open) {
     digitalWrite(PIN_VALVE, open ? VALVE_OPEN_LEVEL : !VALVE_OPEN_LEVEL);
 }
 
+static bool alarmArmed = false;        // команда «авария» от приложения (узел N_LED, значение < 0)
+static uint32_t alarmUntilMs = 0;
+
 static void stopNode(uint8_t n) {
     speedOf[n] = 0;
     if (n == N_LIFT) localLift = false;
@@ -220,7 +226,7 @@ static void stopNode(uint8_t n) {
         case N_LIFT:   motor(CH_LIFT, 0); break;
         case N_MIXER:  ledcPercent(LEDC_MIX, 0); break;
         case N_VIBRO:  ledcPercent(LEDC_VIB, 0); digitalWrite(PIN_VIB_EN, LOW); break;
-        case N_LED:    ledcPercent(LEDC_BLUE, 0); break;
+        case N_LED:    alarmArmed = false; break;   // синим и красным управляет loop()
         case N_VALVE:  setValve(false); break;
     }
 }
@@ -269,8 +275,10 @@ static void setNode(uint8_t n, int v) {
             ledcPercent(LEDC_VIB, speedOf[n]);
             break;
         case N_LED:
-            speedOf[n] = constrain(v, 0, 100);
-            ledcPercent(LEDC_BLUE, speedOf[n]);
+            // индикация ведёт сама плата: синий горит, пока питание есть и ошибок нет; красный мигает при ошибке.
+            // значение < 0 = «авария» от приложения (повторяется каждые 500 мс), 0 и больше = снять аварию
+            if (v < 0) { alarmArmed = true; alarmUntilMs = millis() + ALARM_HOLD_MS; }
+            else alarmArmed = false;
             break;
         case N_VALVE:
             speedOf[n] = v ? 1 : 0;
@@ -679,7 +687,17 @@ void loop() {
     // 6. ошибки: плата PCA9685 не отвечает или весы молчат дольше 2 с после старта
     bool scaleDead = millis() - bootMs > 3000 && (millis() - hxLastOk > 2000);
     error = !pcaOk || scaleDead || mixerFault || liftFault;
-    digitalWrite(PIN_LED_RED, error ? HIGH : LOW);
+    {
+        bool alarmCmd = alarmArmed && (int32_t)(alarmUntilMs - millis()) > 0;
+        if (error || alarmCmd) {
+            // авария: красный мигает, синий гаснет (красный в приоритете)
+            ledcPercent(LEDC_BLUE, 0);
+            digitalWrite(PIN_LED_RED, ((millis() / LED_BLINK_MS) & 1) ? HIGH : LOW);
+        } else {
+            digitalWrite(PIN_LED_RED, LOW);
+            ledcPercent(LEDC_BLUE, LED_BLUE_PCT);
+        }
+    }
     if (!pcaOk) { Wire.begin(PIN_SDA, PIN_SCL, 400000); if (pcaInit()) pcaOk = true; }
 
     // 7. состояние в приложение
