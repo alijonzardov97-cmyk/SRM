@@ -102,6 +102,7 @@ fun CalibScreen(vm: AppViewModel) {
             modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
             color = SrmColors.Ok, trackColor = Color.White.copy(alpha = 0.10f),
         )
+        PrimaryButton("Пройти мастер калибровки", enabled = busyReason == null) { vm.go(com.srm.app.Screen.Wizard) }
         busyReason?.takeIf { !busy }?.let { Text("$it: калибровка недоступна", color = SrmColors.Danger, fontSize = 13.sp) }
         if (link != LinkState.READY) Text("Нет связи с платой: калибровать нельзя", color = SrmColors.Muted, fontSize = 13.sp)
 
