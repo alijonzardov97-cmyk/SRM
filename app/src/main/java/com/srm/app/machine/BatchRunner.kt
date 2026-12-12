@@ -252,10 +252,36 @@ class BatchRunner(
             delay(100)
         }
         machine.stop(node)
+        retract(node)   // остаток из трубки уходит обратно в ёмкость, а не в стакан; этап остаётся активным
         delay(1000) // дать стечь
         val final = weight() - w0
         modStage(i) { it.copy(done = final.coerceAtLeast(0f)) }
         dosed[node] = final
+    }
+
+    /** Обратный ход насоса после дозировки: жидкость из трубки возвращается в ёмкость, чтобы не капала в стакан. */
+    private suspend fun retract(node: Node) {
+        var left = settings().retractMs(node)
+        if (left <= 0L) return
+        var issued = false
+        try {
+            while (left > 0L) {
+                ensureLink()
+                if (paused) {
+                    machine.stop(node)
+                    while (paused) delay(100)
+                    issued = false
+                }
+                if (!issued) {
+                    machine.run(node, -100)
+                    issued = true
+                }
+                delay(100)
+                left -= 100L
+            }
+        } finally {
+            machine.stop(node)
+        }
     }
 
     /** Сброс вакуума: клапан впускает воздух под купол, чтобы его можно было снять. */
