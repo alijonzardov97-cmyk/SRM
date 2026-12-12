@@ -47,7 +47,6 @@ import com.srm.app.Screen
 import com.srm.app.ble.LinkState
 import com.srm.app.data.Settings
 import com.srm.app.update.FwState
-import com.srm.app.update.GITHUB_REPO
 import com.srm.app.update.UpdateState
 
 
@@ -70,7 +69,7 @@ fun MenuScreen(vm: AppViewModel) {
             if (link != LinkState.READY) "Нет связи с прибором" else if (st.fwVersion > 0) "Версия платы ${st.fwVersion}" else "Версия платы неизвестна"),
         MenuItem(Screen.Process, "Параметры процесса", Icons.Filled.Edit,
             "Перемешивание ${s.mixSeconds / 60} мин · стекание ${s.dripSeconds / 60} мин"),
-        MenuItem(Screen.About, "О приложении", Icons.Filled.Info, "${vm.updater.currentName} · TELEMETRY SYSTEMS"),
+        MenuItem(Screen.About, "О приложении", Icons.Filled.Info, "${vm.updater.currentName} · Zardov A.N"),
     )
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -217,17 +216,13 @@ fun AboutScreen(vm: AppViewModel) {
     val up by vm.updater.state.collectAsState()
     val st by vm.ble.state.collectAsState()
     val demo by vm.ble.demo.collectAsState()
-    val repoUrl = "https://github.com/$GITHUB_REPO"
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ScreenTitle("О приложении", onBack = { vm.back() })
         GlassCard {
             Text("О разработчике", color = SrmColors.Muted, fontSize = 13.sp)
-            Text("TELEMETRY SYSTEMS", color = SrmColors.Text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Zardov A.N", color = SrmColors.Text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
             Text("SRM · смеситель керамических красок", color = SrmColors.Muted, fontSize = 13.sp)
-            TextButton(onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(repoUrl))) }) {
-                Text("github.com/$GITHUB_REPO", color = SrmColors.Accent, fontSize = 14.sp)
-            }
             Text("Версия приложения ${vm.updater.currentName} (сборка ${vm.updater.currentCode})", color = SrmColors.Text, fontSize = 13.sp)
             Text("Протокол платы: 1" + (if (st.supplyV > 0f) " · питание ${fmt1(st.supplyV)} В" else "") + (if (st.mixerRpm > 0) " · мешалка ${st.mixerRpm} об/мин" else ""), color = SrmColors.Text, fontSize = 13.sp)
         }
