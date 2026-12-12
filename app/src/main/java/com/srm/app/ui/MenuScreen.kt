@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -152,41 +153,61 @@ fun FirmwareScreen(vm: AppViewModel) {
 @Composable
 fun ProcessScreen(vm: AppViewModel) {
     val s by vm.settings.collectAsState()
+    fun upd(f: (Settings) -> Settings) = vm.updateSettings(f)
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenTitle("Параметры процесса", onBack = { vm.back() })
-        GlassCard {
-            Text("Откачка остатка из трубки", color = SrmColors.Muted, fontSize = 13.sp)
-            Text("После дозировки насос крутится назад, жидкость из трубки уходит обратно в ёмкость и не капает в стакан. 0 отключает откачку.",
-                color = SrmColors.Muted, fontSize = 12.sp)
-            TenthsStepper("Насос A, с", s.retractA, 5, 0..100) { v -> vm.updateSettings { it.copy(retractA = v) } }
-            TenthsStepper("Насос B, с", s.retractB, 5, 0..100) { v -> vm.updateSettings { it.copy(retractB = v) } }
-            TenthsStepper("Насос C, с", s.retractC, 5, 0..100) { v -> vm.updateSettings { it.copy(retractC = v) } }
+        ScreenTitle("Параметры процесса", subtitle = "По этапам партии", onBack = { vm.back() })
+        SectionCard("1 · Перемешивание") {
+            IntParam("Первое перемешивание", "Основа, A и B в стакане", s.mixSeconds, 10, 10..3600, ::mmss) { v -> upd { it.copy(mixSeconds = v) } }
+            RowDivider()
+            IntParam("Малые обороты при спуске", "Скорость, пока мешалка внизу", s.descentSpeed, 5, 5..60, { "$it %" }) { v -> upd { it.copy(descentSpeed = v) } }
+            RowDivider()
+            IntParam("Время на малых оборотах", "Потом включаются рабочие", s.startSeconds, 1, 0..60, { "$it с" }) { v -> upd { it.copy(startSeconds = v) } }
+            RowDivider()
+            IntParam("Рабочие обороты", "Скорость мешалки при смешивании", s.mixSpeed, 5, 10..100, { "$it %" }) { v -> upd { it.copy(mixSpeed = v) } }
         }
-        GlassCard {
-            Text("Настройки калибровок и дозирования", color = SrmColors.Muted, fontSize = 13.sp)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Звуки (старт, конец, авария)", color = SrmColors.Text, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                androidx.compose.material3.Switch(checked = s.sound, onCheckedChange = { v -> vm.updateSettings { it.copy(sound = v) } })
+        SectionCard("2 · Компонент C", chip = { Text("только если C в рецепте", color = SrmColors.Muted, fontSize = 11.sp) }) {
+            IntParam("Стекание остатков", "Мешалка наверху", s.dripSeconds, 10, 0..3600, ::mmss) { v -> upd { it.copy(dripSeconds = v) } }
+            RowDivider()
+            IntParam("Второе перемешивание", "После добавления C", s.mix2Seconds, 10, 10..3600, ::mmss) { v -> upd { it.copy(mix2Seconds = v) } }
+        }
+        SectionCard("3 · Откачка из трубки", hint = "После дозировки насос крутится назад, и жидкость из трубки уходит в ёмкость, а не капает в стакан. 0 отключает откачку.") {
+            IntParam("Насос A", "", s.retractA, 5, 0..100, { fmt1(it / 10f) + " с" }) { v -> upd { it.copy(retractA = v) } }
+            RowDivider()
+            IntParam("Насос B", "", s.retractB, 5, 0..100, { fmt1(it / 10f) + " с" }) { v -> upd { it.copy(retractB = v) } }
+            RowDivider()
+            IntParam("Насос C", "", s.retractC, 5, 0..100, { fmt1(it / 10f) + " с" }) { v -> upd { it.copy(retractC = v) } }
+        }
+        SectionCard("4 · Отвинчивание мешалки") {
+            IntParam("Обороты", "Считает плата по FG", s.unscrewTurns10, 1, 3..60, { fmt1(it / 10f) }) { v -> upd { it.copy(unscrewTurns10 = v) } }
+            RowDivider()
+            IntParam("Скорость", "", s.unscrewSpeed, 5, 10..60, { "$it %" }) { v -> upd { it.copy(unscrewSpeed = v) } }
+            RowDivider()
+            IntParam("Лимит времени", "Если FG молчит", s.unscrewMs, 500, 1000..10000, { fmt1(it / 1000f) + " с" }) { v -> upd { it.copy(unscrewMs = v) } }
+        }
+        SectionCard("5 · Дозирование") {
+            IntParam("Скорость у цели", "Замедление перед нужным весом", s.slowPercent, 5, 10..100, { "$it %" }) { v -> upd { it.copy(slowPercent = v) } }
+            RowDivider()
+            IntParam("Таймаут «нет подачи»", "Через сколько секунд без прироста веса авария", s.stallSeconds, 1, 2..30, { "$it с" }) { v -> upd { it.copy(stallSeconds = v) } }
+        }
+        SectionCard("Ёмкости и звук", hint = "Уровня в железе нет, остаток считает приложение от этой ёмкости.") {
+            IntParam("Ёмкость A", "", s.capA.toInt(), 50, 50..5000, { "$it г" }) { v -> upd { it.copy(capA = v.toFloat()) } }
+            RowDivider()
+            IntParam("Ёмкость B", "", s.capB.toInt(), 50, 50..5000, { "$it г" }) { v -> upd { it.copy(capB = v.toFloat()) } }
+            RowDivider()
+            IntParam("Ёмкость C", "", s.capC.toInt(), 50, 50..5000, { "$it г" }) { v -> upd { it.copy(capC = v.toFloat()) } }
+            RowDivider()
+            IntParam("Ёмкость бункера", "", s.capBase.toInt(), 100, 100..10000, { "$it г" }) { v -> upd { it.copy(capBase = v.toFloat()) } }
+            RowDivider()
+            Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Звуки", color = SrmColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Старт, конец, авария", color = SrmColors.Muted, fontSize = 12.sp)
+                }
+                androidx.compose.material3.Switch(checked = s.sound, onCheckedChange = { v -> upd { it.copy(sound = v) } })
             }
-            Stepper("Ёмкость A, г", s.capA.toInt(), 50, 50..5000) { v -> vm.updateSettings { it.copy(capA = v.toFloat()) } }
-            Stepper("Ёмкость B, г", s.capB.toInt(), 50, 50..5000) { v -> vm.updateSettings { it.copy(capB = v.toFloat()) } }
-            Stepper("Ёмкость C, г", s.capC.toInt(), 50, 50..5000) { v -> vm.updateSettings { it.copy(capC = v.toFloat()) } }
-            Stepper("Ёмкость бункера, г", s.capBase.toInt(), 100, 100..10000) { v -> vm.updateSettings { it.copy(capBase = v.toFloat()) } }
-            Stepper("Перемешивание 1, с", s.mixSeconds, 10, 10..3600) { v -> vm.updateSettings { it.copy(mixSeconds = v) } }
-            Stepper("Стекание остатков (мешалка наверху), с", s.dripSeconds, 10, 0..3600) { v -> vm.updateSettings { it.copy(dripSeconds = v) } }
-            Stepper("Перемешивание 2 (после C), с", s.mix2Seconds, 10, 10..3600) { v -> vm.updateSettings { it.copy(mix2Seconds = v) } }
-            Stepper("Отвинчивание мешалки, 0,1 оборота", s.unscrewTurns10, 1, 3..60) { v -> vm.updateSettings { it.copy(unscrewTurns10 = v) } }
-            Stepper("Лимит времени отвинчивания, мс", s.unscrewMs, 500, 1000..10000) { v -> vm.updateSettings { it.copy(unscrewMs = v) } }
-            Stepper("Скорость отвинчивания, %", s.unscrewSpeed, 5, 10..60) { v -> vm.updateSettings { it.copy(unscrewSpeed = v) } }
-            Stepper("Скорость мешалки в начале перемешивания, %", s.descentSpeed, 5, 5..60) { v -> vm.updateSettings { it.copy(descentSpeed = v) } }
-            Stepper("Время на малых оборотах внизу, с", s.startSeconds, 1, 0..60) { v -> vm.updateSettings { it.copy(startSeconds = v) } }
-            Stepper("Скорость мешалки, %", s.mixSpeed, 5, 10..100) { v -> vm.updateSettings { it.copy(mixSpeed = v) } }
-            Stepper("Скорость у цели, %", s.slowPercent, 5, 10..100) { v -> vm.updateSettings { it.copy(slowPercent = v) } }
-            Stepper("Таймаут «нет подачи», с", s.stallSeconds, 1, 2..30) { v -> vm.updateSettings { it.copy(stallSeconds = v) } }
-            TextButton(onClick = { vm.updateSettings { Settings() } }) { Text("Сбросить по умолчанию", color = SrmColors.Accent) }
         }
-
+        TextButton(onClick = { upd { Settings() } }, modifier = Modifier.fillMaxWidth()) { Text("Вернуть всё по умолчанию", color = SrmColors.Accent) }
     }
 }
 
