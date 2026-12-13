@@ -158,7 +158,7 @@ fun CalibScreen(vm: AppViewModel) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(onClick = { vm.fgCalStart() }, enabled = fgReady) { Text(S(R.string.s164), color = SrmColors.Text) }
                 androidx.compose.material3.OutlinedTextField(
-                    revs, { revs = it.replace(',', '.') }, label = { Text(S(R.string.s165)) }, singleLine = true,
+                    revs, { revs = it.replace(',', '.') }, label = { Text(S(R.string.s165), maxLines = 1, softWrap = false) }, singleLine = true,
                     modifier = Modifier.weight(1f),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
                 )

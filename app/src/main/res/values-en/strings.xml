@@ -164,7 +164,7 @@
     <string name="s162">Angle %1$s° · %2$s · %3$s pulses/rev · %4$s</string>
     <string name="s163">Zero is set on the device: \"down\" button, fit the mixer as needed, \"up\" button.</string>
     <string name="s164">Start 10 s</string>
-    <string name="s165">Revolutions</string>
+    <string name="s165">Turns</string>
     <string name="s166">Apply</string>
     <string name="s167">Mixer parking</string>
     <string name="s168">Check at the bottom, zero needed</string>
@@ -369,7 +369,7 @@
     <string name="s367">Put the tubes into a container with flushing liquid (water, solvent) and place an empty vessel under the outlet for draining.</string>
     <string name="s368">Pump %1$s</string>
     <string name="s369">Prime</string>
-    <string name="s370">Reverse (drain)</string>
+    <string name="s370">Drain</string>
     <string name="s371">Time, s</string>
     <string name="s372">Flush</string>
     <string name="s373">"Draining pumps "</string>
