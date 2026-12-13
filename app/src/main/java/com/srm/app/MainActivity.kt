@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import com.srm.app.test.TestScreen
 import com.srm.app.ui.BatchScreen
 import com.srm.app.ui.CalibScreen
+import com.srm.app.ui.JournalScreen
 import com.srm.app.ui.WizardScreen
 import com.srm.app.ui.AboutScreen
 import com.srm.app.ui.FirmwareScreen
@@ -113,6 +114,7 @@ class MainActivity : ComponentActivity() {
                             Screen.Process -> ProcessScreen(vm)
                             Screen.About -> AboutScreen(vm)
                             Screen.Wizard -> WizardScreen(vm)
+                            Screen.Journal -> JournalScreen(vm)
                         }
                     }
                     val calibNow by vm.calib.collectAsState()

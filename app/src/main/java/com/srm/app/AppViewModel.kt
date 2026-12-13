@@ -7,6 +7,10 @@ import com.srm.app.ble.BleClient
 import com.srm.app.ble.Node
 import com.srm.app.ble.SrmProtocol
 import com.srm.app.data.CalibEntry
+import com.srm.app.data.EventLog
+import com.srm.app.data.LogKind
+import com.srm.app.ble.LinkState
+import com.srm.app.machine.StageStatus
 import com.srm.app.data.Recipe
 import com.srm.app.data.Store
 import com.srm.app.data.Settings
@@ -22,13 +26,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
-enum class Screen { Home, Recipes, Batch, Dosing, Service, Menu, Calib, Test, Firmware, Process, About, Wizard }
+enum class Screen { Home, Recipes, Batch, Dosing, Service, Menu, Calib, Test, Firmware, Process, About, Wizard, Journal }
 
 /** Экраны меню: вкладка «Меню» подсвечена на всех. */
-val MENU_SCREENS = setOf(Screen.Menu, Screen.Calib, Screen.Test, Screen.Firmware, Screen.Process, Screen.About, Screen.Wizard)
+val MENU_SCREENS = setOf(Screen.Menu, Screen.Calib, Screen.Test, Screen.Firmware, Screen.Process, Screen.About, Screen.Wizard, Screen.Journal)
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val store = Store(app)
@@ -82,6 +88,63 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val calibrator = Calibrator(viewModelScope, machine) { node, e ->
         _calib.update { it + (node to e) }
         store.saveCalib(node, e)
+    }
+
+    val eventLog = EventLog(app)
+
+    init {
+        // партия: ошибки, остановка, завершение
+        viewModelScope.launch {
+            var prev = com.srm.app.machine.BatchUi()
+            var startedAt = 0L
+            runner.ui.collect { cur ->
+                if (cur.active && !prev.active) startedAt = System.currentTimeMillis()
+                val stage = cur.stages.firstOrNull { it.status == StageStatus.ACTIVE }?.title
+                val where = listOfNotNull(cur.recipeName.ifBlank { null }, stage).joinToString(" · ")
+                if (prev.error == null && cur.error != null) {
+                    if (cur.error == "Остановлено") eventLog.add(LogKind.INFO, "Партия остановлена", where)
+                    else eventLog.add(LogKind.ERROR, cur.error, where)
+                }
+                if (!prev.finished && cur.finished) {
+                    val min = if (startedAt > 0) ((System.currentTimeMillis() - startedAt) / 60000L).toInt() else 0
+                    eventLog.add(LogKind.INFO, "Партия завершена", listOfNotNull(cur.recipeName.ifBlank { null }, if (min > 0) "$min мин" else null).joinToString(" · "))
+                }
+                prev = cur
+            }
+        }
+        // связь с прибором
+        viewModelScope.launch {
+            var wasReady = false
+            var lostAt = 0L
+            ble.link.collect { l ->
+                if (l == LinkState.READY) {
+                    if (lostAt > 0L) {
+                        val sec = ((System.currentTimeMillis() - lostAt) / 1000L).toInt()
+                        eventLog.add(LogKind.LINK, "Связь восстановлена", "обрыв $sec с")
+                    }
+                    wasReady = true
+                    lostAt = 0L
+                } else if (wasReady) {
+                    wasReady = false
+                    lostAt = System.currentTimeMillis()
+                    val b = runner.ui.value
+                    val stage = b.stages.firstOrNull { it.status == StageStatus.ACTIVE }?.title
+                    eventLog.add(LogKind.LINK, "Связь с прибором потеряна", if (b.active) listOfNotNull(b.recipeName.ifBlank { null }, stage).joinToString(" · ") else "")
+                }
+            }
+        }
+        // ошибки платы вне партии (в партии их записывает сама партия)
+        viewModelScope.launch {
+            var prev = Triple(false, false, false)
+            ble.state.map { Triple(it.error, it.mixerFault, it.liftFault) }.distinctUntilChanged().collect { cur ->
+                if (!runner.ui.value.active) {
+                    if (cur.second && !prev.second) eventLog.add(LogKind.ERROR, "Мешалка не вращается: заклинило или нет сигнала оборотов")
+                    if (cur.third && !prev.third) eventLog.add(LogKind.ERROR, "Подъёмник не дошёл до концевика")
+                    if (cur.first && !prev.first && !cur.second && !cur.third) eventLog.add(LogKind.ERROR, "Плата сообщает об ошибке")
+                }
+                prev = cur
+            }
+        }
     }
 
     /** Что сейчас занимает прибор (null = свободен). Нужно, чтобы сервисные действия и партия не мешали друг другу. */
