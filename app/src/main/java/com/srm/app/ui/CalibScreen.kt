@@ -1,5 +1,8 @@
 package com.srm.app.ui
 
+
+import com.srm.app.S
+import com.srm.app.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,13 +50,13 @@ import java.util.Locale
 /** Что ещё не откалибровано: насосы и бункер по данным приложения, весы, вакуум и FG по отметкам (плата значения хранит, но не сообщает). */
 fun calibMissing(calib: Map<Node, CalibEntry>, marks: Map<String, Long>): List<String> = buildList {
     val pumps = CALIBRATED_NODES.filter { calib[it] == null }
-    if (pumps.isNotEmpty()) add(pumps.joinToString("/") { when (it) { Node.PUMP_A -> "A"; Node.PUMP_B -> "B"; Node.PUMP_C -> "C"; else -> "бункер" } })
-    if (marks["tare"] == null || marks["scale"] == null) add("весы")
-    if (marks["vac"] == null) add("вакуум")
+    if (pumps.isNotEmpty()) add(pumps.joinToString("/") { when (it) { Node.PUMP_A -> "A"; Node.PUMP_B -> "B"; Node.PUMP_C -> "C"; else -> S(R.string.s122) } })
+    if (marks["tare"] == null || marks["scale"] == null) add(S(R.string.s099))
+    if (marks["vac"] == null) add(S(R.string.s103))
     if (marks["fg"] == null) add("FG")
 }
 
-private fun markText(t: Long?): String = if (t == null) "не выполнялось на этом телефоне" else "выполнено ${dateText(t)}"
+private fun markText(t: Long?): String = if (t == null) S(R.string.s123) else S(R.string.s124, dateText(t))
 
 @Composable
 fun CalibScreen(vm: AppViewModel) {
@@ -75,18 +78,18 @@ fun CalibScreen(vm: AppViewModel) {
     val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) backupMsg = try {
             ctx.contentResolver.openOutputStream(uri)?.use { it.write(vm.exportBackup().toByteArray(Charsets.UTF_8)) }
-            "Копия сохранена"
-        } catch (e: Exception) { "Не удалось сохранить: ${e.message}" }
+            S(R.string.s125)
+        } catch (e: Exception) { S(R.string.s126, e.message) }
     }
     val loader = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) backupMsg = try {
             val text = ctx.contentResolver.openInputStream(uri)?.use { String(it.readBytes(), Charsets.UTF_8) } ?: ""
             when (val n = vm.importBackup(text)) {
-                -2 -> "Сейчас идёт работа прибора: восстановите копию позже"
-                -1 -> "Это не файл копии SRM"
-                else -> "Восстановлено: калибровок насосов $n, рецепты и параметры"
+                -2 -> S(R.string.s127)
+                -1 -> S(R.string.s128)
+                else -> S(R.string.s129, n)
             }
-        } catch (e: Exception) { "Не удалось прочитать: ${e.message}" }
+        } catch (e: Exception) { S(R.string.s130, e.message) }
     }
 
     var extraOpen by remember { mutableStateOf(false) }
@@ -96,82 +99,82 @@ fun CalibScreen(vm: AppViewModel) {
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenTitle("Калибровка", subtitle = "Сделано $done из $total", onBack = { vm.back() })
+        ScreenTitle(S(R.string.s131), subtitle = S(R.string.s132, done, total), onBack = { vm.back() })
         androidx.compose.material3.LinearProgressIndicator(
             progress = { done.toFloat() / total },
             modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
             color = SrmColors.Ok, trackColor = Color.White.copy(alpha = 0.10f),
         )
-        PrimaryButton("Пройти мастер калибровки", enabled = busyReason == null) { vm.go(com.srm.app.Screen.Wizard) }
-        busyReason?.takeIf { !busy }?.let { Text("$it: калибровка недоступна", color = SrmColors.Danger, fontSize = 13.sp) }
-        if (link != LinkState.READY) Text("Нет связи с платой: калибровать нельзя", color = SrmColors.Muted, fontSize = 13.sp)
+        PrimaryButton(S(R.string.s133), enabled = busyReason == null) { vm.go(com.srm.app.Screen.Wizard) }
+        busyReason?.takeIf { !busy }?.let { Text(S(R.string.s134, it), color = SrmColors.Danger, fontSize = 13.sp) }
+        if (link != LinkState.READY) Text(S(R.string.s135), color = SrmColors.Muted, fontSize = 13.sp)
 
         val pumpsMissing = CALIBRATED_NODES.count { calib[it] == null }
         SectionCard(
-            "Подача",
-            hint = "Пустой стакан на весах. Узел работает ${com.srm.app.machine.Calibrator.RUN_SECONDS} с, приложение считает г/с. Каждый компонент отдельно: вязкость разная.",
-            chip = { if (pumpsMissing > 0) StatusChip("$pumpsMissing не сделано", false) else StatusChip("Готово", true) },
+            S(R.string.s136),
+            hint = S(R.string.s137, com.srm.app.machine.Calibrator.RUN_SECONDS),
+            chip = { if (pumpsMissing > 0) StatusChip(S(R.string.s138, pumpsMissing), false) else StatusChip(S(R.string.s094), true) },
         ) {
             CALIBRATED_NODES.forEachIndexed { i, n ->
                 val e = calib[n]
                 val title = when (n) {
-                    Node.PUMP_A -> "Насос 1 · Компонент A"
-                    Node.PUMP_B -> "Насос 2 · Компонент B"
-                    Node.PUMP_C -> "Насос 3 · Компонент C"
-                    else -> "Бункер (порошок)"
+                    Node.PUMP_A -> S(R.string.s139)
+                    Node.PUMP_B -> S(R.string.s140)
+                    Node.PUMP_C -> S(R.string.s141)
+                    else -> S(R.string.s142)
                 }
-                val sub = if (e == null) "не откалиброван" else
-                    "${String.format(Locale.forLanguageTag("ru"), "%.2f", e.gramsPerSec)} г/с · ${dateText(e.at)}"
+                val sub = if (e == null) S(R.string.s143) else
+                    S(R.string.s144, String.format(Locale.getDefault(), "%.2f", e.gramsPerSec), dateText(e.at))
                 if (i > 0) RowDivider()
-                CalibLine(title, sub, if (busy && cui.node == n) "${cui.secondsLeft} с" else if (e == null) "Калибровать" else "Заново",
+                CalibLine(title, sub, if (busy && cui.node == n) S(R.string.s145, cui.secondsLeft) else if (e == null) S(R.string.s146) else S(R.string.s147),
                     ready && !busy, e == null) { vm.calibrator.start(n) }
             }
-            if (busy) OutlinedButton(onClick = { vm.calibrator.cancel() }) { Text("Отмена", color = SrmColors.Danger) }
+            if (busy) OutlinedButton(onClick = { vm.calibrator.cancel() }) { Text(S(R.string.s148), color = SrmColors.Danger) }
             cui.message?.let { Text(it, color = SrmColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
         }
 
         val scaleMissing = listOf("tare", "scale").count { marks[it] == null }
-        SectionCard("Весы", chip = { if (scaleMissing > 0) StatusChip("$scaleMissing не сделано", false) else StatusChip("Готово", true) }) {
-            CalibLine("Ноль весов (тара)", "Сейчас ${fmtG(st.weightG)} · ${markText(marks["tare"])}", "Тарировать", ready && !busy, marks["tare"] == null) { vm.tareScale() }
+        SectionCard(S(R.string.s077), chip = { if (scaleMissing > 0) StatusChip(S(R.string.s138, scaleMissing), false) else StatusChip(S(R.string.s094), true) }) {
+            CalibLine(S(R.string.s149), S(R.string.s150, fmtG(st.weightG), markText(marks["tare"])), S(R.string.s151), ready && !busy, marks["tare"] == null) { vm.tareScale() }
             RowDivider()
-            CalibLine("Масштаб, гиря 100 г", "Положите гирю · ${markText(marks["scale"])}", "100 г", ready && !busy, marks["scale"] == null) { vm.calibrateScale(100) }
+            CalibLine(S(R.string.s152), S(R.string.s153, markText(marks["scale"])), S(R.string.s115), ready && !busy, marks["scale"] == null) { vm.calibrateScale(100) }
         }
 
         val vmMissing = listOf("vac", "fg").count { marks[it] == null }
-        SectionCard("Вакуум и мешалка", chip = { if (vmMissing > 0) StatusChip("$vmMissing не сделано", false) else StatusChip("Готово", true) }) {
-            CalibLine("Ноль датчика вакуума", "Сейчас ${fmt1(st.vacuumKpa)} кПа · ${markText(marks["vac"])}", "Обнулить", ready && !busy, marks["vac"] == null) { vm.zeroVacuum() }
+        SectionCard(S(R.string.s154), chip = { if (vmMissing > 0) StatusChip(S(R.string.s138, vmMissing), false) else StatusChip(S(R.string.s094), true) }) {
+            CalibLine(S(R.string.s155), S(R.string.s156, fmt1(st.vacuumKpa), markText(marks["vac"])), S(R.string.s157), ready && !busy, marks["vac"] == null) { vm.zeroVacuum() }
             RowDivider()
             val cal by vm.fgCal.collectAsState()
             var revs by remember { mutableStateOf("") }
             val fgReady = link == LinkState.READY && !demo && busyReason == null && !alarm
-            Text("Калибровка FG и угол мешалки (вращение только внизу)", color = SrmColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(S(R.string.s158), color = SrmColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                if (link != LinkState.READY || st.fgPpr <= 0f) "Нет данных платы (нужна новая прошивка)"
-                else "Угол ${fmt1(st.mixerAngleDeg)}° · ${if (st.zeroValid) "ноль задан" else "ноль не задан"} · ${fmt1(st.fgPpr)} имп/об · ${markText(marks["fg"])}",
+                if (link != LinkState.READY || st.fgPpr <= 0f) S(R.string.s159)
+                else S(R.string.s162, fmt1(st.mixerAngleDeg), if (st.zeroValid) S(R.string.s160) else S(R.string.s161), fmt1(st.fgPpr), markText(marks["fg"])),
                 color = SrmColors.Muted, fontSize = 12.sp,
             )
-            Text("Ноль задаётся на приборе: кнопка «вниз», установить мешалку как нужно, кнопка «вверх».", color = SrmColors.Muted, fontSize = 12.sp)
+            Text(S(R.string.s163), color = SrmColors.Muted, fontSize = 12.sp)
             if (cal.isNotEmpty()) Text(cal, color = SrmColors.Text, fontSize = 14.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { vm.fgCalStart() }, enabled = fgReady) { Text("Старт 10 с", color = SrmColors.Text) }
+                OutlinedButton(onClick = { vm.fgCalStart() }, enabled = fgReady) { Text(S(R.string.s164), color = SrmColors.Text) }
                 androidx.compose.material3.OutlinedTextField(
-                    revs, { revs = it.replace(',', '.') }, label = { Text("Оборотов") }, singleLine = true,
+                    revs, { revs = it.replace(',', '.') }, label = { Text(S(R.string.s165)) }, singleLine = true,
                     modifier = Modifier.weight(1f),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
                 )
                 Button(onClick = { vm.fgCalApply(revs.toFloatOrNull() ?: 0f) }, enabled = fgReady,
-                    colors = ButtonDefaults.buttonColors(SrmColors.Accent, SrmColors.Ink)) { Text("Применить", fontWeight = FontWeight.Bold) }
+                    colors = ButtonDefaults.buttonColors(SrmColors.Accent, SrmColors.Ink)) { Text(S(R.string.s166), fontWeight = FontWeight.Bold) }
             }
             RowDivider()
-            CalibLine("Парковка мешалки", "Проверка внизу, нужен ноль", "Проверить", fgReady && st.zeroValid, false) { vm.parkTest() }
-            Stepper("Скорость парковки, %", s.parkSpeed, 5, 5..40) { v -> vm.updateSettings { it.copy(parkSpeed = v) } }
+            CalibLine(S(R.string.s167), S(R.string.s168), S(R.string.s169), fgReady && st.zeroValid, false) { vm.parkTest() }
+            Stepper(S(R.string.s170), s.parkSpeed, 5, 5..40) { v -> vm.updateSettings { it.copy(parkSpeed = v) } }
         }
 
         GlassCard(padding = 12.dp) {
             Row(Modifier.fillMaxWidth().clickable { extraOpen = !extraOpen }, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Дополнительно", color = SrmColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Резервная копия и восстановление", color = SrmColors.Muted, fontSize = 12.sp)
+                    Text(S(R.string.s171), color = SrmColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(S(R.string.s172), color = SrmColors.Muted, fontSize = 12.sp)
                 }
                 androidx.compose.material3.Icon(
                     if (extraOpen) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
@@ -181,17 +184,17 @@ fun CalibScreen(vm: AppViewModel) {
             if (extraOpen) {
                 RowDivider()
                 Text(
-                    "Калибровки насосов и бункера хранятся только в этом телефоне. Сохраните копию, чтобы при смене телефона не калибровать заново. В копию входят рецепты и параметры.",
+                    S(R.string.s173),
                     color = SrmColors.Muted, fontSize = 12.sp,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { saver.launch("srm-backup.json") }) { Text("Сохранить копию", color = SrmColors.Text) }
-                    OutlinedButton(onClick = { loader.launch(arrayOf("*/*")) }, enabled = busyReason == null) { Text("Восстановить", color = SrmColors.Text) }
+                    OutlinedButton(onClick = { saver.launch("srm-backup.json") }) { Text(S(R.string.s174), color = SrmColors.Text) }
+                    OutlinedButton(onClick = { loader.launch(arrayOf("*/*")) }, enabled = busyReason == null) { Text(S(R.string.s175), color = SrmColors.Text) }
                 }
                 backupMsg?.let { Text(it, color = SrmColors.Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
             }
         }
-        if (missing.isEmpty()) Text("Всё откалибровано. Весы, вакуум и FG плата хранит сама, насосы и бункер хранятся в приложении.", color = SrmColors.Ok, fontSize = 12.sp)
+        if (missing.isEmpty()) Text(S(R.string.s176), color = SrmColors.Ok, fontSize = 12.sp)
     }
 }
 
@@ -211,8 +214,8 @@ private fun CalibLine(title: String, sub: String, action: String, enabled: Boole
 private fun dateText(ms: Long): String {
     val days = ((System.currentTimeMillis() - ms) / 86_400_000L).toInt()
     return when (days) {
-        0 -> "сегодня"
-        1 -> "вчера"
-        else -> SimpleDateFormat("d MMM", Locale.forLanguageTag("ru")).format(Date(ms))
+        0 -> S(R.string.s177)
+        1 -> S(R.string.s178)
+        else -> SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(ms))
     }
 }

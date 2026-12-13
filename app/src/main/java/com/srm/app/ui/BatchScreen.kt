@@ -1,5 +1,8 @@
 package com.srm.app.ui
 
+
+import com.srm.app.S
+import com.srm.app.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,12 +58,12 @@ fun BatchScreen(vm: AppViewModel) {
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenTitle("Новая партия")
+        ScreenTitle(S(R.string.s112))
         Column(Modifier.fillMaxWidth().height(224.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             StaticMolecule(moleculeIndexFor(r), 172.dp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(r.name, color = SrmColors.Text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                TextButton(onClick = { vm.go(Screen.Recipes) }) { Text("Сменить", color = SrmColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+                TextButton(onClick = { vm.go(Screen.Recipes) }) { Text(S(R.string.s113), color = SrmColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
             }
             if (r.formula.isNotBlank()) {
                 Text(chem(r.formula), color = SrmColors.Muted, fontSize = 12.sp, letterSpacing = 0.3.sp)
@@ -69,10 +72,10 @@ fun BatchScreen(vm: AppViewModel) {
         GlassCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Выход готового продукта", color = SrmColors.Muted, fontSize = 13.sp)
-                    Text("100 г", color = SrmColors.Text, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(S(R.string.s114), color = SrmColors.Muted, fontSize = 13.sp)
+                    Text(S(R.string.s115), color = SrmColors.Text, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
                 }
-                Chip("фиксировано", false)
+                Chip(S(R.string.s116), false)
             }
         }
         GlassCard {
@@ -90,17 +93,17 @@ fun BatchScreen(vm: AppViewModel) {
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                Text("Итого", color = SrmColors.Muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text(S(R.string.s117), color = SrmColors.Muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
                 Text(fmtG(rows.sumOf { r.grams(it).toDouble() }.toFloat()), color = SrmColors.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
         PreflightCard(checks, minutes)
-        Text("Проверьте вручную: стакан на весах, колпак надет, трубки опущены в ёмкости.", color = SrmColors.Muted, fontSize = 12.sp,
+        Text(S(R.string.s118), color = SrmColors.Muted, fontSize = 12.sp,
             modifier = Modifier.padding(horizontal = 2.dp))
-        busyReason?.let { Text("$it: новая партия недоступна", color = SrmColors.Danger, fontSize = 13.sp) }
+        busyReason?.let { Text(S(R.string.s119, it), color = SrmColors.Danger, fontSize = 13.sp) }
         if (badCount > 0 && busyReason == null) {
-            Text("Исправьте красные пункты ($badCount), чтобы начать", color = SrmColors.Danger, fontSize = 13.sp)
+            Text(S(R.string.s120, badCount), color = SrmColors.Danger, fontSize = 13.sp)
         }
-        PrimaryButton("Начать смешивание", enabled = badCount == 0 && busyReason == null) { vm.startBatch() }
+        PrimaryButton(S(R.string.s121), enabled = badCount == 0 && busyReason == null) { vm.startBatch() }
     }
 }

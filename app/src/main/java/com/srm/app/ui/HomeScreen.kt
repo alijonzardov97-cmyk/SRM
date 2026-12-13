@@ -1,5 +1,7 @@
 package com.srm.app.ui
 
+
+import com.srm.app.S
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -25,6 +27,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +53,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.srm.app.AppViewModel
+import com.srm.app.Loc
 import com.srm.app.R
 import com.srm.app.Screen
 import com.srm.app.ble.LinkState
@@ -63,11 +70,14 @@ fun HomeScreen(vm: AppViewModel, onConnect: () -> Unit) {
     val settings by vm.settings.collectAsState()
     val ready = link == LinkState.READY
     val demo by vm.ble.demo.collectAsState()
+    val batchUi by vm.runner.ui.collectAsState()
+    var showLang by remember { mutableStateOf(false) }
+    if (showLang) LanguageDialog(busy = batchUi.active, onDismiss = { showLang = false })
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Box(Modifier.fillMaxWidth().height(400.dp)) {
             Image(
-                painterResource(R.drawable.hero_machine), contentDescription = "Установка SRM",
+                painterResource(R.drawable.hero_machine), contentDescription = S(R.string.s200),
                 modifier = Modifier.fillMaxSize()
                     .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
                     .drawWithContent {
@@ -85,19 +95,27 @@ fun HomeScreen(vm: AppViewModel, onConnect: () -> Unit) {
                 contentScale = ContentScale.Crop,
             )
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                Text("SRM", color = SrmColors.Text, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
+                verticalAlignment = Alignment.Top) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("SRM", color = SrmColors.Text, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
+                    LanguageChip(Loc.current.short) { showLang = true }
+                }
                 if (ready) {
                     Row(
                         Modifier.clip(CircleShape).background(Color(0xE61F3B34)).padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Box(Modifier.size(8.dp).clip(CircleShape).background(GREEN))
-                        Text(if (demo) "Демо-режим" else "Подключено", color = GREEN, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (demo) S(R.string.s201) else S(R.string.s202), color = GREEN, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 } else {
-                    TextButton(onClick = onConnect) {
-                        Text(if (link == LinkState.IDLE) "Найти прибор" else "Поиск…", color = SrmColors.Accent, fontWeight = FontWeight.Bold)
+                    val searching = link != LinkState.IDLE
+                    Box(
+                        Modifier.clip(CircleShape)
+                            .background(if (searching) SrmColors.Accent.copy(alpha = 0.55f) else SrmColors.Accent)
+                            .clickable(onClick = onConnect).padding(horizontal = 20.dp, vertical = 11.dp),
+                    ) {
+                        Text(if (searching) S(R.string.s204) else S(R.string.s203), color = SrmColors.Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -105,45 +123,48 @@ fun HomeScreen(vm: AppViewModel, onConnect: () -> Unit) {
 
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GlassCard(Modifier.weight(1f), padding = 12.dp) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GlassCard(Modifier.weight(1.2f), padding = 12.dp) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         VacuumRing(if (ready) st.vacuumKpa else null)
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Вакуум, кПа", color = SrmColors.Muted, fontSize = 13.sp)
+                            Text(S(R.string.s205), color = SrmColors.Muted, fontSize = 13.sp, maxLines = 1, softWrap = false)
                             Text(
-                                when { !ready -> "нет данных"; st.vacuumKpa > -1f -> "атмосфера"; else -> "в норме" },
+                                when { !ready -> S(R.string.s206); st.vacuumKpa > -1f -> S(R.string.s207); else -> S(R.string.s208) },
                                 color = if (ready && st.vacuumKpa <= -1f) GREEN else SrmColors.Muted,
-                                fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
                             )
                         }
                     }
                 }
-                GlassCard(Modifier.weight(1f), padding = 12.dp) {
-                    Text("Вес стакана", color = SrmColors.Muted, fontSize = 13.sp)
+                GlassCard(Modifier.weight(0.8f), padding = 12.dp) {
+                    Text(S(R.string.s209), color = SrmColors.Muted, fontSize = 13.sp, maxLines = 1)
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(if (ready) fmt1(st.weightG) else "—", color = SrmColors.Text, fontSize = 30.sp,
                             fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
-                        Text(" г", color = SrmColors.Muted, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                        Text(S(R.string.s179), color = SrmColors.Muted, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(bottom = 5.dp))
                     }
                 }
             }
             GlassCard(padding = 12.dp) {
                 Row(Modifier.fillMaxWidth()) {
-                    listOf(Node.PUMP_A to "Компонент A", Node.PUMP_B to "Компонент B", Node.PUMP_C to "Компонент C", Node.AUGER to "Основа")
+                    listOf(Node.PUMP_A to S(R.string.s039), Node.PUMP_B to S(R.string.s040), Node.PUMP_C to S(R.string.s041), Node.AUGER to S(R.string.s210))
                         .forEach { (n, name) ->
                             val frac = ((inv[n] ?: 0f) / settings.capacity(n)).coerceIn(0f, 1f)
-                            Vial(Modifier.weight(1f), name, levelColor(n), frac) { vm.refill(n) }
+                            val cut = name.lastIndexOf(' ')
+                            val comp = n != Node.AUGER && cut > 0
+                            Vial(Modifier.weight(1f), if (comp) name.substring(0, cut) else name, if (comp) name.substring(cut + 1) else "",
+                                levelColor(n), frac) { vm.refill(n) }
                         }
                 }
             }
-            PrimaryButton("Новая партия") { vm.go(Screen.Batch) }
+            PrimaryButton(S(R.string.s112)) { vm.go(Screen.Batch) }
         }
     }
 }
 
 @Composable
-private fun Vial(modifier: Modifier, name: String, color: Color, frac: Float, onRefill: () -> Unit) {
+private fun Vial(modifier: Modifier, name: String, letter: String, color: Color, frac: Float, onRefill: () -> Unit) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(
             Modifier.width(38.dp).height(60.dp).clip(RoundedCornerShape(12.dp))
@@ -152,10 +173,14 @@ private fun Vial(modifier: Modifier, name: String, color: Color, frac: Float, on
         ) {
             Box(Modifier.fillMaxWidth().fillMaxHeight(frac).clip(RoundedCornerShape(9.dp)).background(color))
         }
-        Text(name, color = SrmColors.Muted, fontSize = 12.sp, lineHeight = 15.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(name, color = SrmColors.Muted, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 1, softWrap = false,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text(letter.ifEmpty { " " }, color = color, fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold)
+        }
         Text("${(frac * 100).toInt()} %", color = SrmColors.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         TextButton(onClick = onRefill, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-            modifier = Modifier.height(24.dp)) { Text("Заправил", color = SrmColors.Accent, fontSize = 11.sp) }
+            modifier = Modifier.height(24.dp)) { Text(S(R.string.s211), color = SrmColors.Accent, fontSize = 11.sp) }
     }
 }
 
@@ -164,14 +189,14 @@ private fun Vial(modifier: Modifier, name: String, color: Color, frac: Float, on
 private fun VacuumRing(kpa: Float?) {
     val measurer = rememberTextMeasurer()
     val frac = if (kpa == null) 0f else (-kpa / 100f).coerceIn(0f, 1f)
-    val label = if (kpa == null) "—" else String.format(java.util.Locale.forLanguageTag("ru"), "%.0f", kpa).replace("-", "−")
-    Canvas(Modifier.size(76.dp)) {
-        val stroke = 7.dp.toPx()
-        val r = 30.dp.toPx()
+    val label = if (kpa == null) "—" else String.format(java.util.Locale.getDefault(), "%.0f", kpa).replace("-", "−")
+    Canvas(Modifier.size(46.dp)) {
+        val stroke = 5.dp.toPx()
+        val r = 18.dp.toPx()
         val topLeft = Offset(size.width / 2 - r, size.height / 2 - r)
         drawCircle(Color.White.copy(alpha = 0.12f), radius = r, style = Stroke(stroke))
         drawArc(GREEN, -90f, 360f * frac, false, topLeft, Size(r * 2, r * 2), style = Stroke(stroke, cap = StrokeCap.Round))
-        val style = TextStyle(color = SrmColors.Text, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, fontFamily = Inter)
+        val style = TextStyle(color = SrmColors.Text, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, fontFamily = Inter)
         val m = measurer.measure(label, style)
         drawText(m, topLeft = Offset(size.width / 2 - m.size.width / 2f, size.height / 2 - m.size.height / 2f))
     }
@@ -182,4 +207,33 @@ fun levelColor(n: Node) = when (n) {
     Node.PUMP_B -> Color(0xFF4FD1B5)
     Node.PUMP_C -> SrmColors.PumpC
     else -> Color(0xFFE9E2D0)
+}
+
+
+@Composable
+private fun LanguageDialog(busy: Boolean, onDismiss: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(S(R.string.lang_title)) },
+        text = {
+            Column {
+                if (busy) Text(S(R.string.lang_busy), color = SrmColors.Danger, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
+                Loc.LANGS.forEach { l ->
+                    val sel = l.code == Loc.code
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                            .clickable(enabled = !busy) { onDismiss(); Loc.change(ctx, l.code) }
+                            .padding(horizontal = 8.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(l.name, fontSize = 17.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+                            color = if (busy) SrmColors.Muted else if (sel) SrmColors.Accent else SrmColors.Text)
+                        if (sel) Text("✓", color = SrmColors.Accent, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(S(R.string.lang_close)) } },
+    )
 }

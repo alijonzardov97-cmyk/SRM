@@ -1,5 +1,8 @@
 package com.srm.app.data
 
+
+import com.srm.app.S
+import com.srm.app.R
 import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,9 +59,9 @@ class EventLog(ctx: Context) {
     fun toCsv(): String {
         val f = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
         fun q(s: String) = "\"" + s.replace("\"", "\"\"") + "\""
-        val kinds = mapOf(LogKind.ERROR to "ошибка", LogKind.LINK to "связь", LogKind.INFO to "событие")
+        val kinds = mapOf(LogKind.ERROR to S(R.string.s030), LogKind.LINK to S(R.string.s031), LogKind.INFO to S(R.string.s032))
         return buildString {
-            append("время;тип;событие;подробности\n")
+            append(S(R.string.s033))
             _items.value.forEach { append(f.format(Date(it.at))).append(';').append(kinds[it.kind]).append(';').append(q(it.title)).append(';').append(q(it.detail)).append('\n') }
         }
     }

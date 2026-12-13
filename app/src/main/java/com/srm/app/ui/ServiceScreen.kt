@@ -1,5 +1,8 @@
 package com.srm.app.ui
 
+
+import com.srm.app.S
+import com.srm.app.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -50,27 +53,27 @@ fun ServiceScreen(vm: AppViewModel) {
         Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        ScreenTitle("Обслуживание", "Промывка насосов и очистка бункера")
+        ScreenTitle(S(R.string.s184), S(R.string.s362))
 
         if (ui.active) {
             GlassCard {
                 Text(ui.title, color = SrmColors.Text, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Осталось ${ui.left} с из ${ui.total} с", color = SrmColors.Accent, fontSize = 15.sp)
+                Text(S(R.string.s363, ui.left, ui.total), color = SrmColors.Accent, fontSize = 15.sp)
                 Button(
                     onClick = { vm.service.stop() }, modifier = Modifier.fillMaxWidth().height(52.dp),
                     colors = ButtonDefaults.buttonColors(SrmColors.Danger, Color.White),
-                ) { Text("Стоп", fontWeight = FontWeight.Bold) }
+                ) { Text(S(R.string.s109), fontWeight = FontWeight.Bold) }
             }
         } else {
-            ui.message?.let { Text(it, color = if (it == "Готово") SrmColors.Ok else SrmColors.Danger, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
-            if (busy) Text("Идёт партия: обслуживание недоступно", color = SrmColors.Danger, fontSize = 14.sp)
-            if (link != com.srm.app.ble.LinkState.READY) Text("Нет связи с прибором: подключитесь на главном экране", color = SrmColors.Muted, fontSize = 14.sp)
+            ui.message?.let { Text(it, color = if (it == S(R.string.s094)) SrmColors.Ok else SrmColors.Danger, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+            if (busy) Text(S(R.string.s364), color = SrmColors.Danger, fontSize = 14.sp)
+            if (link != com.srm.app.ble.LinkState.READY) Text(S(R.string.s365), color = SrmColors.Muted, fontSize = 14.sp)
         }
 
         GlassCard {
-            Text("Промывка насосов", color = SrmColors.Text, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+            Text(S(R.string.s366), color = SrmColors.Text, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
             Text(
-                "Опустите трубки в ёмкость с промывочной жидкостью (вода, растворитель), под выход поставьте пустой сосуд для слива.",
+                S(R.string.s367),
                 color = SrmColors.Muted, fontSize = 12.sp,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -81,11 +84,11 @@ fun ServiceScreen(vm: AppViewModel) {
                             .background(if (on) SrmColors.Accent else SrmColors.Text.copy(alpha = 0.09f))
                             .clickable { pumps = if (on) pumps - n else pumps + n },
                         contentAlignment = Alignment.Center,
-                    ) { Text("Насос $l", color = if (on) SrmColors.Ink else SrmColors.Text, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+                    ) { Text(S(R.string.s368, l), color = if (on) SrmColors.Ink else SrmColors.Text, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(false to "Прокачка", true to "Обратно (слив)").forEach { (rev, l) ->
+                listOf(false to S(R.string.s369), true to S(R.string.s370)).forEach { (rev, l) ->
                     val on = reverse == rev
                     Box(
                         Modifier.height(40.dp).weight(1f).clip(RoundedCornerShape(12.dp))
@@ -95,31 +98,31 @@ fun ServiceScreen(vm: AppViewModel) {
                     ) { Text(l, color = if (on) SrmColors.Ink else SrmColors.Text, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
                 }
             }
-            Seconds("Время, с", flushSec, 5, 5..300) { flushSec = it }
-            PrimaryButton("Промыть", enabled = !ui.active && !busy && linked && pumps.isNotEmpty()) {
+            Seconds(S(R.string.s371), flushSec, 5, 5..300) { flushSec = it }
+            PrimaryButton(S(R.string.s372), enabled = !ui.active && !busy && linked && pumps.isNotEmpty()) {
                 val dir = if (reverse) -100 else 100
                 val order = listOf(Node.PUMP_A, Node.PUMP_B, Node.PUMP_C).filter { it in pumps }
                 vm.service.run(
-                    (if (reverse) "Слив насосов " else "Промывка насосов ") + order.joinToString(", ") { it.name.last().toString() },
+                    (if (reverse) S(R.string.s373) else S(R.string.s374)) + order.joinToString(", ") { it.name.last().toString() },
                     order.map { it to dir }, flushSec,
                 )
             }
         }
 
         GlassCard {
-            Text("Очистка бункера", color = SrmColors.Text, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+            Text(S(R.string.s375), color = SrmColors.Text, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
             Text(
-                "Шнек выгоняет остатки порошка. Подставьте ёмкость под выход. Вибромотор помогает вытряхнуть налипшее.",
+                S(R.string.s376),
                 color = SrmColors.Muted, fontSize = 12.sp,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Вибромотор", color = SrmColors.Text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text(S(R.string.s079), color = SrmColors.Text, fontSize = 14.sp, modifier = Modifier.weight(1f))
                 androidx.compose.material3.Switch(checked = vibro, onCheckedChange = { vibro = it })
             }
-            Seconds("Время, с", hopperSec, 5, 5..600) { hopperSec = it }
-            PrimaryButton("Очистить бункер", enabled = !ui.active && !busy && linked) {
+            Seconds(S(R.string.s371), hopperSec, 5, 5..600) { hopperSec = it }
+            PrimaryButton(S(R.string.s377), enabled = !ui.active && !busy && linked) {
                 vm.service.run(
-                    "Очистка бункера",
+                    S(R.string.s375),
                     listOf(Node.AUGER to 100) + if (vibro) listOf(Node.VIBRO to 100) else emptyList(),
                     hopperSec,
                 )
@@ -133,7 +136,7 @@ private fun Seconds(label: String, value: Int, step: Int, range: IntRange, onCha
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = SrmColors.Text, fontSize = 14.sp, modifier = Modifier.weight(1f))
         OutlinedButton(onClick = { onChange((value - step).coerceIn(range)) }) { Text("−", color = SrmColors.Text) }
-        Text("$value", color = SrmColors.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp))
+        Text("${value}", color = SrmColors.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp))
         OutlinedButton(onClick = { onChange((value + step).coerceIn(range)) }) { Text("+", color = SrmColors.Text) }
     }
 }

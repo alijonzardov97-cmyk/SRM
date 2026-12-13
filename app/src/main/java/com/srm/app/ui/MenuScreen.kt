@@ -1,5 +1,8 @@
 package com.srm.app.ui
 
+
+import com.srm.app.S
+import com.srm.app.R
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -64,20 +67,20 @@ fun MenuScreen(vm: AppViewModel) {
     val log by vm.eventLog.items.collectAsState()
     val missing = calibMissing(calib, marks)
     val items = listOf(
-        MenuItem(Screen.Calib, "Калибровка", Icons.Filled.Build,
-            if (missing.isEmpty()) "Всё выполнено" else "Не выполнено: " + missing.joinToString(", "), warn = missing.isNotEmpty()),
-        MenuItem(Screen.Test, "Проверка узлов", Icons.Filled.Refresh, "Насосы, шнек, мешалка, клапан, датчики"),
-        MenuItem(Screen.Journal, "Журнал событий", Icons.Filled.Warning,
-            if (log.isEmpty()) "Записей нет" else "Ошибок: ${log.count { it.kind == com.srm.app.data.LogKind.ERROR }} · всего ${log.size}"),
-        MenuItem(Screen.Firmware, "Прошивка", Icons.Filled.SettingsIcon,
-            if (link != LinkState.READY) "Нет связи с прибором" else if (st.fwVersion > 0) "Версия платы ${st.fwVersion}" else "Версия платы неизвестна"),
-        MenuItem(Screen.Process, "Параметры процесса", Icons.Filled.Edit,
-            "Перемешивание ${s.mixSeconds / 60} мин · стекание ${s.dripSeconds / 60} мин"),
-        MenuItem(Screen.About, "О приложении", Icons.Filled.Info, "${vm.updater.currentName} · Zardov A.N"),
+        MenuItem(Screen.Calib, S(R.string.s131), Icons.Filled.Build,
+            if (missing.isEmpty()) S(R.string.s227) else S(R.string.s228) + missing.joinToString(", "), warn = missing.isNotEmpty()),
+        MenuItem(Screen.Test, S(R.string.s104), Icons.Filled.Refresh, S(R.string.s229)),
+        MenuItem(Screen.Journal, S(R.string.s214), Icons.Filled.Warning,
+            if (log.isEmpty()) S(R.string.s230) else S(R.string.s231, log.count { it.kind == com.srm.app.data.LogKind.ERROR }, log.size)),
+        MenuItem(Screen.Firmware, S(R.string.s232), Icons.Filled.SettingsIcon,
+            if (link != LinkState.READY) S(R.string.s093) else if (st.fwVersion > 0) S(R.string.s233, st.fwVersion) else S(R.string.s234)),
+        MenuItem(Screen.Process, S(R.string.s235), Icons.Filled.Edit,
+            S(R.string.s236, s.mixSeconds / 60, s.dripSeconds / 60)),
+        MenuItem(Screen.About, S(R.string.s237), Icons.Filled.Info, "${vm.updater.currentName} · Zardov A.N"),
     )
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        ScreenTitle("Меню", "Калибровка, проверка узлов и настройки")
+        ScreenTitle(S(R.string.s185), S(R.string.s238))
         items.forEach { m ->
             GlassCard(Modifier.clickable { vm.go(m.screen) }, padding = 12.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -107,29 +110,29 @@ fun FirmwareScreen(vm: AppViewModel) {
     val alarm by vm.alarm.collectAsState()
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenTitle("Прошивка", onBack = { vm.back() })
+        ScreenTitle(S(R.string.s232), onBack = { vm.back() })
         GlassCard {
-            Text("Прошивка прибора", color = SrmColors.Muted, fontSize = 13.sp)
+            Text(S(R.string.s239), color = SrmColors.Muted, fontSize = 13.sp)
             Text(
                 when {
-                    demo -> "В демо-режиме недоступно"
-                    link != LinkState.READY -> "Подключитесь к прибору"
-                    !vm.ble.otaSupported -> "Прошивка платы не умеет обновляться по воздуху: один раз прошейте по USB"
-                    st.fwVersion == 0 -> "На плате прошивка без номера версии"
-                    else -> "Версия прошивки платы: ${st.fwVersion}"
+                    demo -> S(R.string.s240)
+                    link != LinkState.READY -> S(R.string.s241)
+                    !vm.ble.otaSupported -> S(R.string.s242)
+                    st.fwVersion == 0 -> S(R.string.s243)
+                    else -> S(R.string.s244, st.fwVersion)
                 },
                 color = SrmColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
             )
             Text(
                 when (val f = fwState) {
-                    FwState.Idle -> "Нажмите «Проверить»"
-                    FwState.Checking -> "Проверяю GitHub…"
-                    FwState.UpToDate -> "Установлена последняя прошивка"
-                    is FwState.Available -> "Доступна прошивка ${f.info.version}"
-                    is FwState.Downloading -> "Скачивание ${f.percent} %"
-                    is FwState.Uploading -> "Передача на плату ${f.percent} %. Не выключайте прибор и не закрывайте приложение"
-                    FwState.Finishing -> "Проверка контрольной суммы и переключение…"
-                    FwState.Done -> "Готово: плата перезагружается, подключитесь к ней снова"
+                    FwState.Idle -> S(R.string.s245)
+                    FwState.Checking -> S(R.string.s246)
+                    FwState.UpToDate -> S(R.string.s247)
+                    is FwState.Available -> S(R.string.s248, f.info.version)
+                    is FwState.Downloading -> S(R.string.s249, f.percent)
+                    is FwState.Uploading -> S(R.string.s250, f.percent)
+                    FwState.Finishing -> S(R.string.s251)
+                    FwState.Done -> S(R.string.s252)
                     is FwState.Failed -> f.message
                 },
                 color = if (fwState is FwState.Failed) SrmColors.Danger else SrmColors.Text, fontSize = 14.sp,
@@ -138,15 +141,15 @@ fun FirmwareScreen(vm: AppViewModel) {
             val canInstall = link == LinkState.READY && vm.ble.otaSupported && !demo && !batch.active && !alarm
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { vm.checkFirmware() }, enabled = !busy && fwState !is FwState.Checking) {
-                    Text("Проверить", color = SrmColors.Text)
+                    Text(S(R.string.s169), color = SrmColors.Text)
                 }
                 (fwState as? FwState.Available)?.let { a ->
                     Button(
                         onClick = { vm.installFirmware(a.info) }, enabled = canInstall,
                         colors = ButtonDefaults.buttonColors(SrmColors.Accent, SrmColors.Ink),
-                    ) { Text("Обновить", fontWeight = FontWeight.Bold) }
+                    ) { Text(S(R.string.s025), fontWeight = FontWeight.Bold) }
                 }
-                if (busy) OutlinedButton(onClick = { vm.cancelFirmware() }) { Text("Отмена", color = SrmColors.Danger) }
+                if (busy) OutlinedButton(onClick = { vm.cancelFirmware() }) { Text(S(R.string.s148), color = SrmColors.Danger) }
             }
         }
 
@@ -159,58 +162,58 @@ fun ProcessScreen(vm: AppViewModel) {
     fun upd(f: (Settings) -> Settings) = vm.updateSettings(f)
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenTitle("Параметры процесса", subtitle = "По этапам партии", onBack = { vm.back() })
-        SectionCard("1 · Перемешивание") {
-            IntParam("Первое перемешивание", "Основа, A и B в стакане", s.mixSeconds, 10, 10..3600, ::mmss) { v -> upd { it.copy(mixSeconds = v) } }
+        ScreenTitle(S(R.string.s235), subtitle = S(R.string.s253), onBack = { vm.back() })
+        SectionCard(S(R.string.s254)) {
+            IntParam(S(R.string.s255), S(R.string.s256), s.mixSeconds, 10, 10..3600, ::mmss) { v -> upd { it.copy(mixSeconds = v) } }
             RowDivider()
-            IntParam("Малые обороты при спуске", "Скорость, пока мешалка внизу", s.descentSpeed, 5, 5..60, { "$it %" }) { v -> upd { it.copy(descentSpeed = v) } }
+            IntParam(S(R.string.s257), S(R.string.s258), s.descentSpeed, 5, 5..60, { "${it} %" }) { v -> upd { it.copy(descentSpeed = v) } }
             RowDivider()
-            IntParam("Время на малых оборотах", "Потом включаются рабочие", s.startSeconds, 1, 0..60, { "$it с" }) { v -> upd { it.copy(startSeconds = v) } }
+            IntParam(S(R.string.s259), S(R.string.s260), s.startSeconds, 1, 0..60, { S(R.string.s145, it) }) { v -> upd { it.copy(startSeconds = v) } }
             RowDivider()
-            IntParam("Рабочие обороты", "Скорость мешалки при смешивании", s.mixSpeed, 5, 10..100, { "$it %" }) { v -> upd { it.copy(mixSpeed = v) } }
+            IntParam(S(R.string.s261), S(R.string.s262), s.mixSpeed, 5, 10..100, { "${it} %" }) { v -> upd { it.copy(mixSpeed = v) } }
         }
-        SectionCard("2 · Компонент C", chip = { Text("только если C в рецепте", color = SrmColors.Muted, fontSize = 11.sp) }) {
-            IntParam("Стекание остатков", "Мешалка наверху", s.dripSeconds, 10, 0..3600, ::mmss) { v -> upd { it.copy(dripSeconds = v) } }
+        SectionCard(S(R.string.s263), chip = { Text(S(R.string.s264), color = SrmColors.Muted, fontSize = 11.sp) }) {
+            IntParam(S(R.string.s049), S(R.string.s265), s.dripSeconds, 10, 0..3600, ::mmss) { v -> upd { it.copy(dripSeconds = v) } }
             RowDivider()
-            IntParam("Второе перемешивание", "После добавления C", s.mix2Seconds, 10, 10..3600, ::mmss) { v -> upd { it.copy(mix2Seconds = v) } }
+            IntParam(S(R.string.s266), S(R.string.s267), s.mix2Seconds, 10, 10..3600, ::mmss) { v -> upd { it.copy(mix2Seconds = v) } }
         }
-        SectionCard("3 · Откачка из трубки", hint = "После дозировки насос крутится назад, и жидкость из трубки уходит в ёмкость, а не капает в стакан. 0 отключает откачку.") {
-            IntParam("Насос A", "", s.retractA, 5, 0..100, { fmt1(it / 10f) + " с" }) { v -> upd { it.copy(retractA = v) } }
+        SectionCard(S(R.string.s268), hint = S(R.string.s269)) {
+            IntParam(S(R.string.s065), "", s.retractA, 5, 0..100, { fmt1(it / 10f) + S(R.string.s270) }) { v -> upd { it.copy(retractA = v) } }
             RowDivider()
-            IntParam("Насос B", "", s.retractB, 5, 0..100, { fmt1(it / 10f) + " с" }) { v -> upd { it.copy(retractB = v) } }
+            IntParam(S(R.string.s066), "", s.retractB, 5, 0..100, { fmt1(it / 10f) + S(R.string.s270) }) { v -> upd { it.copy(retractB = v) } }
             RowDivider()
-            IntParam("Насос C", "", s.retractC, 5, 0..100, { fmt1(it / 10f) + " с" }) { v -> upd { it.copy(retractC = v) } }
+            IntParam(S(R.string.s067), "", s.retractC, 5, 0..100, { fmt1(it / 10f) + S(R.string.s270) }) { v -> upd { it.copy(retractC = v) } }
         }
-        SectionCard("4 · Отвинчивание мешалки") {
-            IntParam("Обороты", "Считает плата по FG", s.unscrewTurns10, 1, 3..60, { fmt1(it / 10f) }) { v -> upd { it.copy(unscrewTurns10 = v) } }
+        SectionCard(S(R.string.s271)) {
+            IntParam(S(R.string.s272), S(R.string.s273), s.unscrewTurns10, 1, 3..60, { fmt1(it / 10f) }) { v -> upd { it.copy(unscrewTurns10 = v) } }
             RowDivider()
-            IntParam("Скорость", "", s.unscrewSpeed, 5, 10..60, { "$it %" }) { v -> upd { it.copy(unscrewSpeed = v) } }
+            IntParam(S(R.string.s274), "", s.unscrewSpeed, 5, 10..60, { "${it} %" }) { v -> upd { it.copy(unscrewSpeed = v) } }
             RowDivider()
-            IntParam("Лимит времени", "Если FG молчит", s.unscrewMs, 500, 1000..10000, { fmt1(it / 1000f) + " с" }) { v -> upd { it.copy(unscrewMs = v) } }
+            IntParam(S(R.string.s275), S(R.string.s276), s.unscrewMs, 500, 1000..10000, { fmt1(it / 1000f) + S(R.string.s270) }) { v -> upd { it.copy(unscrewMs = v) } }
         }
-        SectionCard("5 · Дозирование") {
-            IntParam("Скорость у цели", "Замедление перед нужным весом", s.slowPercent, 5, 10..100, { "$it %" }) { v -> upd { it.copy(slowPercent = v) } }
+        SectionCard(S(R.string.s277)) {
+            IntParam(S(R.string.s278), S(R.string.s279), s.slowPercent, 5, 10..100, { "${it} %" }) { v -> upd { it.copy(slowPercent = v) } }
             RowDivider()
-            IntParam("Таймаут «нет подачи»", "Через сколько секунд без прироста веса авария", s.stallSeconds, 1, 2..30, { "$it с" }) { v -> upd { it.copy(stallSeconds = v) } }
+            IntParam(S(R.string.s280), S(R.string.s281), s.stallSeconds, 1, 2..30, { S(R.string.s145, it) }) { v -> upd { it.copy(stallSeconds = v) } }
         }
-        SectionCard("Ёмкости и звук", hint = "Уровня в железе нет, остаток считает приложение от этой ёмкости.") {
-            IntParam("Ёмкость A", "", s.capA.toInt(), 50, 50..5000, { "$it г" }) { v -> upd { it.copy(capA = v.toFloat()) } }
+        SectionCard(S(R.string.s282), hint = S(R.string.s283)) {
+            IntParam(S(R.string.s284), "", s.capA.toInt(), 50, 50..5000, { S(R.string.s285, it) }) { v -> upd { it.copy(capA = v.toFloat()) } }
             RowDivider()
-            IntParam("Ёмкость B", "", s.capB.toInt(), 50, 50..5000, { "$it г" }) { v -> upd { it.copy(capB = v.toFloat()) } }
+            IntParam(S(R.string.s286), "", s.capB.toInt(), 50, 50..5000, { S(R.string.s285, it) }) { v -> upd { it.copy(capB = v.toFloat()) } }
             RowDivider()
-            IntParam("Ёмкость C", "", s.capC.toInt(), 50, 50..5000, { "$it г" }) { v -> upd { it.copy(capC = v.toFloat()) } }
+            IntParam(S(R.string.s287), "", s.capC.toInt(), 50, 50..5000, { S(R.string.s285, it) }) { v -> upd { it.copy(capC = v.toFloat()) } }
             RowDivider()
-            IntParam("Ёмкость бункера", "", s.capBase.toInt(), 100, 100..10000, { "$it г" }) { v -> upd { it.copy(capBase = v.toFloat()) } }
+            IntParam(S(R.string.s288), "", s.capBase.toInt(), 100, 100..10000, { S(R.string.s285, it) }) { v -> upd { it.copy(capBase = v.toFloat()) } }
             RowDivider()
             Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Звуки", color = SrmColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Старт, конец, авария", color = SrmColors.Muted, fontSize = 12.sp)
+                    Text(S(R.string.s289), color = SrmColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(S(R.string.s290), color = SrmColors.Muted, fontSize = 12.sp)
                 }
                 androidx.compose.material3.Switch(checked = s.sound, onCheckedChange = { v -> upd { it.copy(sound = v) } })
             }
         }
-        TextButton(onClick = { upd { Settings() } }, modifier = Modifier.fillMaxWidth()) { Text("Вернуть всё по умолчанию", color = SrmColors.Accent) }
+        TextButton(onClick = { upd { Settings() } }, modifier = Modifier.fillMaxWidth()) { Text(S(R.string.s291), color = SrmColors.Accent) }
     }
 }
 
@@ -222,65 +225,65 @@ fun AboutScreen(vm: AppViewModel) {
     val demo by vm.ble.demo.collectAsState()
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenTitle("О приложении", onBack = { vm.back() })
+        ScreenTitle(S(R.string.s237), onBack = { vm.back() })
         GlassCard {
             Column(Modifier.padding(vertical = 4.dp)) {
                 Text("SRM", color = SrmColors.Text, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
-                Text("смеситель керамических красок", color = SrmColors.Muted, fontSize = 14.sp)
+                Text(S(R.string.s292), color = SrmColors.Muted, fontSize = 14.sp)
             }
             RowDivider()
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Версия", color = SrmColors.Muted, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                Text(S(R.string.s293), color = SrmColors.Muted, fontSize = 16.sp, modifier = Modifier.weight(1f))
                 Text(vm.updater.currentName, color = SrmColors.Text, fontSize = 16.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, letterSpacing = 1.sp)
             }
             RowDivider()
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Разработчик", color = SrmColors.Muted, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                Text(S(R.string.s294), color = SrmColors.Muted, fontSize = 16.sp, modifier = Modifier.weight(1f))
                 Text("Zardov A.N", color = SrmColors.Text, fontSize = 16.sp)
             }
         }
 
         GlassCard {
-            Text("Обновление", color = SrmColors.Muted, fontSize = 13.sp)
+            Text(S(R.string.s295), color = SrmColors.Muted, fontSize = 13.sp)
             Text(
                 when (val u = up) {
-                    UpdateState.Idle -> "Нажмите «Проверить»"
-                    UpdateState.Checking -> "Проверяю GitHub…"
-                    UpdateState.UpToDate -> "Установлена последняя версия"
-                    is UpdateState.Available -> "Доступна версия ${u.info.versionName}"
-                    is UpdateState.Downloading -> "Скачивание ${u.percent} %"
+                    UpdateState.Idle -> S(R.string.s245)
+                    UpdateState.Checking -> S(R.string.s246)
+                    UpdateState.UpToDate -> S(R.string.s296)
+                    is UpdateState.Available -> S(R.string.s297, u.info.versionName)
+                    is UpdateState.Downloading -> S(R.string.s249, u.percent)
                     is UpdateState.Failed -> u.message
-                    UpdateState.NeedInstallPermission -> "Разрешите установку из этого приложения и нажмите «Обновить» ещё раз"
+                    UpdateState.NeedInstallPermission -> S(R.string.s298)
                 },
                 color = SrmColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { vm.checkForUpdates() }, enabled = up !is UpdateState.Checking && up !is UpdateState.Downloading) {
-                    Text("Проверить", color = SrmColors.Text)
+                    Text(S(R.string.s169), color = SrmColors.Text)
                 }
                 (up as? UpdateState.Available)?.let { a ->
                     Button(onClick = { vm.installUpdate(a.info) }, colors = ButtonDefaults.buttonColors(SrmColors.Accent, SrmColors.Ink)) {
-                        Text("Обновить", fontWeight = FontWeight.Bold)
+                        Text(S(R.string.s025), fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
 
         GlassCard {
-            Text("Демо-режим", color = SrmColors.Muted, fontSize = 13.sp)
+            Text(S(R.string.s201), color = SrmColors.Muted, fontSize = 13.sp)
             Text(
-                if (demo) "Включён: виртуальная плата отвечает на команды" else "Проверка программы без прибора",
+                if (demo) S(R.string.s299) else S(R.string.s300),
                 color = if (demo) SrmColors.Ok else SrmColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
             )
             Text(
-                "Виртуальная плата имитирует связь, весы, концевики подъёма и вакуум. Насосы 0,8 г/с, шнек 2 г/с, подъём мешалки 3 с. " +
-                    "Чтобы не ждать, уменьшите время перемешивания в настройках ниже.",
+                S(R.string.s301) +
+                    S(R.string.s302),
                 color = SrmColors.Muted, fontSize = 12.sp,
             )
             Button(
                 onClick = { if (demo) vm.ble.stopDemo() else vm.ble.startDemo() },
                 colors = ButtonDefaults.buttonColors(if (demo) SrmColors.Danger else SrmColors.Accent, if (demo) androidx.compose.ui.graphics.Color.White else SrmColors.Ink),
-            ) { Text(if (demo) "Выключить демо" else "Включить демо", fontWeight = FontWeight.Bold) }
+            ) { Text(if (demo) S(R.string.s303) else S(R.string.s304), fontWeight = FontWeight.Bold) }
         }
 
     }
@@ -303,7 +306,7 @@ internal fun Stepper(label: String, value: Int, step: Int, range: IntRange, onCh
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = SrmColors.Text, fontSize = 14.sp, modifier = Modifier.weight(1f))
         OutlinedButton(onClick = { onChange((value - step).coerceIn(range)) }) { Text("−", color = SrmColors.Text) }
-        Text("$value", color = SrmColors.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+        Text("${value}", color = SrmColors.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = 12.dp))
         OutlinedButton(onClick = { onChange((value + step).coerceIn(range)) }) { Text("+", color = SrmColors.Text) }
     }

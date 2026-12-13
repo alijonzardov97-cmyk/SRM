@@ -1,5 +1,8 @@
 package com.srm.app.ui
 
+
+import com.srm.app.S
+import com.srm.app.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -79,32 +82,32 @@ fun buildChecks(
     val rows = DOSE_ORDER.filter { r.grams(it) > 0.001f }
 
     out.add(
-        if (ready) Check(CheckLevel.OK, "Связь с прибором", "Подключено")
-        else Check(CheckLevel.BAD, "Нет связи с прибором", "Подключитесь на главном экране"),
+        if (ready) Check(CheckLevel.OK, S(R.string.s305), S(R.string.s202))
+        else Check(CheckLevel.BAD, S(R.string.s093), S(R.string.s306)),
     )
 
     if (ready) {
         val err = when {
-            st.mixerFault -> "Мешалка не вращается: заклинила или нет сигнала оборотов"
-            st.liftFault -> "Подъёмник не дошёл до концевика"
-            st.error -> "Плата сообщает об ошибке"
+            st.mixerFault -> S(R.string.s307)
+            st.liftFault -> S(R.string.s009)
+            st.error -> S(R.string.s010)
             else -> null
         }
-        out.add(if (err == null) Check(CheckLevel.OK, "Ошибки платы", "Нет") else Check(CheckLevel.BAD, "Ошибка платы", err))
+        out.add(if (err == null) Check(CheckLevel.OK, S(R.string.s308), S(R.string.s309)) else Check(CheckLevel.BAD, S(R.string.s310), err))
     }
 
     // остатки в ёмкостях
     val short = rows.filter { r.grams(it) > (inv[it] ?: Float.MAX_VALUE) + 0.05f }
     if (short.isEmpty()) {
-        val text = rows.mapNotNull { n -> inv[n]?.let { shortName(n).replace("Компонент ", "") + " " + fmtG(it) } }.joinToString(", ")
-        out.add(Check(CheckLevel.OK, "Остатков хватает", text))
+        val text = rows.mapNotNull { n -> inv[n]?.let { shortName(n).replace(S(R.string.s311), "") + " " + fmtG(it) } }.joinToString(", ")
+        out.add(Check(CheckLevel.OK, S(R.string.s312), text))
     } else {
         short.forEach { n ->
             out.add(
                 Check(
-                    CheckLevel.BAD, "Не хватает: ${shortName(n)}",
-                    "Нужно ${fmtG(r.grams(n))}, в ёмкости ${fmtG(inv[n] ?: 0f)}",
-                    "Долить", { onRefill(n) },
+                    CheckLevel.BAD, S(R.string.s313, shortName(n)),
+                    S(R.string.s314, fmtG(r.grams(n)), fmtG(inv[n] ?: 0f)),
+                    S(R.string.s315), { onRefill(n) },
                 ),
             )
         }
@@ -113,36 +116,36 @@ fun buildChecks(
         val have = inv[n] ?: return@filter false
         have >= r.grams(n) && have - r.grams(n) < settings.capacity(n) * 0.1f
     }
-    if (low.isNotEmpty()) out.add(Check(CheckLevel.WARN, "После партии останется мало", low.joinToString { shortName(it) }))
+    if (low.isNotEmpty()) out.add(Check(CheckLevel.WARN, S(R.string.s316), low.joinToString { shortName(it) }))
 
     if (r.grams(Node.PUMP_C) > 0.001f && ready) {
         out.add(
-            if (st.zeroValid) Check(CheckLevel.OK, "Ноль мешалки", "Задан")
-            else Check(CheckLevel.BAD, "Ноль мешалки не задан", "На приборе «вниз», затем «вверх». Сбрасывается при выключении питания"),
+            if (st.zeroValid) Check(CheckLevel.OK, S(R.string.s317), S(R.string.s318))
+            else Check(CheckLevel.BAD, S(R.string.s319), S(R.string.s320)),
         )
     }
 
     if (ready) {
         out.add(
-            if (st.opt1Top) Check(CheckLevel.OK, "Мешалка вверху", "Концевик сработал")
-            else Check(CheckLevel.BAD, "Мешалка не вверху", "На приборе нажмите «вверх»"),
+            if (st.opt1Top) Check(CheckLevel.OK, S(R.string.s321), S(R.string.s322))
+            else Check(CheckLevel.BAD, S(R.string.s323), S(R.string.s324)),
         )
         out.add(
-            if (abs(st.vacuumKpa) <= 3f) Check(CheckLevel.OK, "Вакуум", "${fmt1(st.vacuumKpa)} кПа, атмосфера")
-            else Check(CheckLevel.WARN, "Вакуум не в норме", "${fmt1(st.vacuumKpa)} кПа. Колпак под разрежением?"),
+            if (abs(st.vacuumKpa) <= 3f) Check(CheckLevel.OK, S(R.string.s075), S(R.string.s325, fmt1(st.vacuumKpa)))
+            else Check(CheckLevel.WARN, S(R.string.s326), S(R.string.s327, fmt1(st.vacuumKpa))),
         )
         if (st.supplyV > 0f) {
             out.add(
-                if (st.supplyV >= 10.5f) Check(CheckLevel.OK, "Питание", "${fmt1(st.supplyV)} В")
-                else Check(CheckLevel.WARN, "Питание низкое", "${fmt1(st.supplyV)} В"),
+                if (st.supplyV >= 10.5f) Check(CheckLevel.OK, S(R.string.s328), S(R.string.s329, fmt1(st.supplyV)))
+                else Check(CheckLevel.WARN, S(R.string.s330), S(R.string.s329, fmt1(st.supplyV))),
             )
         }
     }
 
     val uncal = rows.filter { calib[it] == null }
     out.add(
-        if (uncal.isEmpty()) Check(CheckLevel.OK, "Подача откалибрована", rows.joinToString { shortName(it).replace("Компонент ", "") })
-        else Check(CheckLevel.WARN, "Не откалибровано: ${uncal.joinToString { shortName(it) }}", "Типовая скорость: дольше и менее точно"),
+        if (uncal.isEmpty()) Check(CheckLevel.OK, S(R.string.s331), rows.joinToString { shortName(it).replace(S(R.string.s311), "") })
+        else Check(CheckLevel.WARN, S(R.string.s332, uncal.joinToString { shortName(it) }), S(R.string.s333)),
     )
     return out
 }
@@ -184,8 +187,8 @@ fun PreflightCard(checks: List<Check>, minutes: Int) {
             CheckRow(c)
         }
         if (oks.isNotEmpty()) {
-            val head = if (problems.isEmpty()) "Готово к запуску" else "Остальное в порядке (${oks.size})"
-            val sub = if (problems.isEmpty()) "Проверок: ${oks.size} из ${checks.size} · около $minutes мин" else ""
+            val head = if (problems.isEmpty()) S(R.string.s334) else S(R.string.s335, oks.size)
+            val sub = if (problems.isEmpty()) S(R.string.s336, oks.size, checks.size, minutes) else ""
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { open = !open },
                 verticalAlignment = Alignment.CenterVertically,
@@ -200,7 +203,7 @@ fun PreflightCard(checks: List<Check>, minutes: Int) {
             }
             if (open) {
                 oks.forEach { CheckRow(it) }
-                Text("Время партии: около $minutes мин", color = SrmColors.Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 32.dp, bottom = 4.dp))
+                Text(S(R.string.s337, minutes), color = SrmColors.Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 32.dp, bottom = 4.dp))
             }
         }
     }
