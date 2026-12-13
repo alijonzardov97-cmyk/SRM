@@ -1,5 +1,8 @@
 package com.srm.app.machine
 
+
+import com.srm.app.S
+import com.srm.app.R
 import com.srm.app.ble.LinkState
 import com.srm.app.ble.Node
 import kotlinx.coroutines.CancellationException
@@ -15,9 +18,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 enum class T(val short: String, val title: String) {
-    PA("A", "Насос A"), PB("B", "Насос B"), PC("C", "Насос C"), AUGER("Шнек", "Шнек"),
-    LIFT("Подъём", "Подъём мешалки"), MIX("Мешалка", "Вращение мешалки"), VALVE("Клапан", "Электроклапан"),
-    VAC("Вакуум", "Датчик вакуума"), SCALE("Весы", "Весы"), VIB("Вибро", "Вибромотор"), LED("LED", "Светодиоды"),
+    PA("A", S(R.string.s065)), PB("B", S(R.string.s066)), PC("C", S(R.string.s067)), AUGER(S(R.string.s068), S(R.string.s068)),
+    LIFT(S(R.string.s069), S(R.string.s070)), MIX(S(R.string.s071), S(R.string.s072)), VALVE(S(R.string.s073), S(R.string.s074)),
+    VAC(S(R.string.s075), S(R.string.s076)), SCALE(S(R.string.s077), S(R.string.s077)), VIB(S(R.string.s078), S(R.string.s079)), LED("LED", S(R.string.s080)),
 }
 
 enum class R { OK, RUN, FAIL }
@@ -29,7 +32,7 @@ class NodeTester(private val scope: CoroutineScope, private val machine: Machine
     private val _results = MutableStateFlow<Map<T, R>>(emptyMap())
     val results: StateFlow<Map<T, R>> = _results.asStateFlow()
 
-    private val _msg = MutableStateFlow("Нажмите на узел или на кнопку внизу")
+    private val _msg = MutableStateFlow(S(R.string.s081))
     val msg: StateFlow<String> = _msg.asStateFlow()
 
     private val _current = MutableStateFlow<T?>(null)
@@ -56,7 +59,7 @@ class NodeTester(private val scope: CoroutineScope, private val machine: Machine
                     if (!runOne(t)) bad++
                     if (ble.link.value != LinkState.READY) break
                 }
-                _msg.value = if (bad == 0) "Все узлы проверены" else "Проверка закончена, сбоев: $bad"
+                _msg.value = if (bad == 0) S(R.string.s082) else S(R.string.s083, bad)
             }
         }
     }
@@ -85,7 +88,7 @@ class NodeTester(private val scope: CoroutineScope, private val machine: Machine
 
     private suspend fun runOne(t: T): Boolean {
         if (ble.link.value != LinkState.READY) {
-            _msg.value = "Нет связи с платой. Подключитесь на главном экране"
+            _msg.value = S(R.string.s084)
             mark(t, R.FAIL)
             return false
         }
@@ -107,7 +110,7 @@ class NodeTester(private val scope: CoroutineScope, private val machine: Machine
         }
         _current.value = null
         mark(t, if (ok) R.OK else R.FAIL)
-        if (!(t == T.LIFT && !ok)) _msg.value = t.title + if (ok) ": ОК" else ": сбой"
+        if (!(t == T.LIFT && !ok)) _msg.value = t.title + if (ok) S(R.string.s085) else S(R.string.s086)
         return ok
     }
 
@@ -116,7 +119,7 @@ class NodeTester(private val scope: CoroutineScope, private val machine: Machine
         var left = ms
         var ok = true
         while (left > 0) {
-            if (ble.link.value != LinkState.READY) { ok = false; _msg.value = "Связь потеряна"; break }
+            if (ble.link.value != LinkState.READY) { ok = false; _msg.value = S(R.string.s060); break }
             delay(100)
             left -= 100
         }
@@ -134,20 +137,20 @@ class NodeTester(private val scope: CoroutineScope, private val machine: Machine
     }
 
     private suspend fun lift(): Boolean {
-        _msg.value = "Мешалка вниз до OPT2…"
-        if (!goTo(-1)) { _msg.value = "OPT2 не сработал за 25 с"; return false }
-        _msg.value = "OPT2 сработал, поднимаю до OPT1…"
-        if (!goTo(+1)) { _msg.value = "OPT1 не сработал за 25 с"; return false }
+        _msg.value = S(R.string.s087)
+        if (!goTo(-1)) { _msg.value = S(R.string.s088); return false }
+        _msg.value = S(R.string.s089)
+        if (!goTo(+1)) { _msg.value = S(R.string.s090); return false }
         return true
     }
 
     private suspend fun mixer(): Boolean {
         if (!ble.state.value.opt2Bottom) {
-            _msg.value = "Сначала мешалка вниз до OPT2…"
-            if (!goTo(-1)) { _msg.value = "OPT2 не сработал за 25 с"; return false }
+            _msg.value = S(R.string.s091)
+            if (!goTo(-1)) { _msg.value = S(R.string.s088); return false }
         }
         _spin.value = true
-        _msg.value = "Мешалка вращается (мотор XP2)…"
+        _msg.value = S(R.string.s092)
         val ok = timed(Node.MIXER, 60, 2200)
         _spin.value = false
         return ok

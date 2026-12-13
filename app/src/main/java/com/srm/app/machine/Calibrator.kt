@@ -1,5 +1,8 @@
 package com.srm.app.machine
 
+
+import com.srm.app.S
+import com.srm.app.R
 import com.srm.app.ble.LinkState
 import com.srm.app.ble.Node
 import com.srm.app.ble.SrmProtocol
@@ -32,7 +35,7 @@ class Calibrator(
     fun start(node: Node) {
         if (job?.isActive == true) return
         if (ble.link.value != LinkState.READY) {
-            _ui.value = CalibUi(message = "Нет связи с платой")
+            _ui.value = CalibUi(message = S(R.string.s059))
             return
         }
         _ui.value = CalibUi(node, RUN_SECONDS)
@@ -44,7 +47,7 @@ class Calibrator(
                 machine.run(node, 100)
                 for (left in RUN_SECONDS downTo 1) {
                     _ui.update { it.copy(secondsLeft = left) }
-                    if (ble.link.value != LinkState.READY) throw IllegalStateException("Связь потеряна")
+                    if (ble.link.value != LinkState.READY) throw IllegalStateException(S(R.string.s060))
                     delay(1000)
                 }
                 machine.stop(node)
@@ -52,15 +55,15 @@ class Calibrator(
                 val gained = ble.state.value.weightG - w0
                 val rate = gained / RUN_SECONDS
                 if (rate < 0.05f) {
-                    _ui.value = CalibUi(message = "Вес не вырос. Проверьте стакан и подачу")
+                    _ui.value = CalibUi(message = S(R.string.s061))
                 } else {
                     onResult(node, CalibEntry(rate, System.currentTimeMillis()))
-                    _ui.value = CalibUi(message = "Готово: %.2f г/с".format(rate))
+                    _ui.value = CalibUi(message = S(R.string.s062).format(rate))
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _ui.value = CalibUi(message = e.message ?: "Ошибка калибровки")
+                _ui.value = CalibUi(message = e.message ?: S(R.string.s063))
             } finally {
                 machine.stop(node)
             }
@@ -69,7 +72,7 @@ class Calibrator(
 
     fun cancel() {
         job?.cancel()
-        _ui.value = CalibUi(message = "Отменено")
+        _ui.value = CalibUi(message = S(R.string.s064))
     }
 
     fun clearMessage() = _ui.update { it.copy(message = null) }

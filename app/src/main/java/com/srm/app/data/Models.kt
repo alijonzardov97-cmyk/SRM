@@ -1,5 +1,8 @@
 package com.srm.app.data
 
+
+import com.srm.app.S
+import com.srm.app.R
 import com.srm.app.ble.Node
 
 /** Готовый продукт всегда ровно 100 г: основа = 100 − A − B − C. */
@@ -29,11 +32,11 @@ data class Recipe(
 
     companion object {
         fun defaults() = listOf(
-            Recipe("v1", "Вариант 1", "C8H10N4O2", 0xFFC1633F, 4f, 18f, 28f),
-            Recipe("v2", "Вариант 2", "C6H6", 0xFF2E7F9C, 30f, 6f, 2f),
-            Recipe("v3", "Вариант 3", "C6H5OH", 0xFF9CAF88, 8f, 3f, 12f),
-            Recipe("v4", "Вариант 4", "C6H5NH2", 0xFFA794C9, 8f, 14f, 0f),
-            Recipe("v5", "Вариант 5", "C6H5CH3", 0xFFD9A441, 0f, 6f, 36f),
+            Recipe("v1", S(R.string.s034), "C8H10N4O2", 0xFFC1633F, 4f, 18f, 28f),
+            Recipe("v2", S(R.string.s035), "C6H6", 0xFF2E7F9C, 30f, 6f, 2f),
+            Recipe("v3", S(R.string.s036), "C6H5OH", 0xFF9CAF88, 8f, 3f, 12f),
+            Recipe("v4", S(R.string.s037), "C6H5NH2", 0xFFA794C9, 8f, 14f, 0f),
+            Recipe("v5", S(R.string.s038), "C6H5CH3", 0xFFD9A441, 0f, 6f, 36f),
         )
     }
 }
@@ -49,10 +52,10 @@ fun capacityOf(node: Node): Float = if (node == Node.AUGER) 1500f else 500f
 fun defaultRate(node: Node): Float = if (node == Node.AUGER) 2.0f else 0.8f
 
 fun componentName(node: Node): String = when (node) {
-    Node.PUMP_A -> "Компонент A"
-    Node.PUMP_B -> "Компонент B"
-    Node.PUMP_C -> "Компонент C"
-    Node.AUGER -> "Основа (порошок)"
+    Node.PUMP_A -> S(R.string.s039)
+    Node.PUMP_B -> S(R.string.s040)
+    Node.PUMP_C -> S(R.string.s041)
+    Node.AUGER -> S(R.string.s042)
     else -> node.name
 }
 

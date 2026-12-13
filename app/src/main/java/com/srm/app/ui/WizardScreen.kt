@@ -1,5 +1,8 @@
 package com.srm.app.ui
 
+
+import com.srm.app.S
+import com.srm.app.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,20 +63,20 @@ private enum class Kind { TARE, SCALE, VAC, NODE, FG }
 private class WStep(val title: String, val kind: Kind, val node: Node? = null)
 
 private val WSTEPS = listOf(
-    WStep("Тара весов", Kind.TARE),
-    WStep("Гиря 100 г", Kind.SCALE),
-    WStep("Ноль вакуума", Kind.VAC),
-    WStep("Основа", Kind.NODE, Node.AUGER),
-    WStep("Компонент A", Kind.NODE, Node.PUMP_A),
-    WStep("Компонент B", Kind.NODE, Node.PUMP_B),
-    WStep("Компонент C", Kind.NODE, Node.PUMP_C),
-    WStep("Мешалка FG", Kind.FG),
+    WStep(S(R.string.s384), Kind.TARE),
+    WStep(S(R.string.s385), Kind.SCALE),
+    WStep(S(R.string.s386), Kind.VAC),
+    WStep(S(R.string.s210), Kind.NODE, Node.AUGER),
+    WStep(S(R.string.s039), Kind.NODE, Node.PUMP_A),
+    WStep(S(R.string.s040), Kind.NODE, Node.PUMP_B),
+    WStep(S(R.string.s041), Kind.NODE, Node.PUMP_C),
+    WStep(S(R.string.s387), Kind.FG),
 )
 
 private const val SUMMARY = 8
 private const val START = -1
 
-private fun rateText(v: Float) = String.format(Locale.forLanguageTag("ru"), "%.2f", v)
+private fun rateText(v: Float) = String.format(Locale.getDefault(), "%.2f", v)
 
 /** Мастер калибровки: по одному действию на экран, прогресс, результат со сравнением с прошлым разом и итог. */
 @Composable
@@ -137,13 +140,13 @@ fun WizardScreen(vm: AppViewModel) {
 
     val step = if (idx in 0..7) WSTEPS[idx] else null
     val subtitle = when (idx) {
-        START -> "8 шагов · около 5 минут"
-        SUMMARY -> "Готово"
-        else -> "Шаг ${idx + 1} из 8"
+        START -> S(R.string.s388)
+        SUMMARY -> S(R.string.s094)
+        else -> S(R.string.s389, idx + 1)
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        ScreenTitle("Мастер калибровки", subtitle = subtitle, onBack = { vm.back() })
+        ScreenTitle(S(R.string.s390), subtitle = subtitle, onBack = { vm.back() })
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (i in 0..7) {
                 val c = when {
@@ -159,8 +162,8 @@ fun WizardScreen(vm: AppViewModel) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (idx == START) {
                 GlassCard {
-                    Text("Перед началом", color = SrmColors.Muted, fontSize = 13.sp)
-                    Text("Пустой стакан на весах, колпак снят, трубки в ёмкостях, мешалка внизу для шага FG.", color = SrmColors.Text, fontSize = 14.sp)
+                    Text(S(R.string.s391), color = SrmColors.Muted, fontSize = 13.sp)
+                    Text(S(R.string.s392), color = SrmColors.Text, fontSize = 14.sp)
                 }
                 GlassCard(padding = 10.dp) {
                     WSTEPS.forEachIndexed { i, s ->
@@ -172,37 +175,37 @@ fun WizardScreen(vm: AppViewModel) {
                                 contentAlignment = Alignment.Center,
                             ) { Text(if (ok) "✓" else "${i + 1}", color = if (ok) SrmColors.Ink else SrmColors.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                             Text(s.title, color = SrmColors.Text, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(start = 10.dp))
-                            Text(if (ok) "сделано" else "нужно", color = if (ok) SrmColors.Ok else SrmColors.Muted, fontSize = 11.sp)
+                            Text(if (ok) S(R.string.s393) else S(R.string.s394), color = if (ok) SrmColors.Ok else SrmColors.Muted, fontSize = 11.sp)
                         }
                     }
                 }
-                if (link != LinkState.READY) Text("Нет связи с платой", color = SrmColors.Danger, fontSize = 13.sp)
-                busyReason?.let { Text("$it: калибровка недоступна", color = SrmColors.Danger, fontSize = 13.sp) }
+                if (link != LinkState.READY) Text(S(R.string.s059), color = SrmColors.Danger, fontSize = 13.sp)
+                busyReason?.let { Text(S(R.string.s134, it), color = SrmColors.Danger, fontSize = 13.sp) }
             } else if (idx == SUMMARY) {
                 GlassCard {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Filled.CheckCircle, null, tint = SrmColors.Ok, modifier = Modifier.size(64.dp))
-                        Text("Калибровка пройдена", color = SrmColors.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Сделано ${(0..7).count { persisted(it) }} из 8", color = SrmColors.Muted, fontSize = 13.sp)
+                        Text(S(R.string.s395), color = SrmColors.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                        Text(S(R.string.s396, (0..7).count { persisted(it) }), color = SrmColors.Muted, fontSize = 13.sp)
                     }
                 }
                 GlassCard(padding = 10.dp) {
-                    val rows = listOf(Node.AUGER to "Основа", Node.PUMP_A to "Компонент A", Node.PUMP_B to "Компонент B", Node.PUMP_C to "Компонент C")
-                        .map { (n, name) -> name to (calib[n]?.let { rateText(it.gramsPerSec) + " г/с" } ?: "не сделано") } +
+                    val rows = listOf(Node.AUGER to S(R.string.s210), Node.PUMP_A to S(R.string.s039), Node.PUMP_B to S(R.string.s040), Node.PUMP_C to S(R.string.s041))
+                        .map { (n, name) -> name to (calib[n]?.let { rateText(it.gramsPerSec) + S(R.string.s397) } ?: S(R.string.s398)) } +
                         listOf(
-                            "Масштаб весов" to if (marks["scale"] != null) "выполнен" else "не сделано",
-                            "Ноль вакуума" to if (marks["vac"] != null) "выполнен" else "не сделано",
-                            "FG" to if (st.fgPpr > 0f && marks["fg"] != null) "${fmt1(st.fgPpr)} имп/об" else if (marks["fg"] != null) "выполнен" else "не сделано",
+                            S(R.string.s399) to if (marks["scale"] != null) S(R.string.s400) else S(R.string.s398),
+                            S(R.string.s386) to if (marks["vac"] != null) S(R.string.s400) else S(R.string.s398),
+                            "FG" to if (st.fgPpr > 0f && marks["fg"] != null) S(R.string.s401, fmt1(st.fgPpr)) else if (marks["fg"] != null) S(R.string.s400) else S(R.string.s398),
                         )
                     rows.forEachIndexed { i, (a, b) ->
                         if (i > 0) RowDivider()
                         Row(Modifier.fillMaxWidth().heightIn(min = 38.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(a, color = SrmColors.Text, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                            Text(b, color = if (b == "не сделано") SrmColors.PumpC else SrmColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(b, color = if (b == S(R.string.s398)) SrmColors.PumpC else SrmColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
-                Text("Советуем сохранить резервную копию: Меню → Калибровка → Дополнительно.", color = SrmColors.Muted, fontSize = 12.sp)
+                Text(S(R.string.s402), color = SrmColors.Muted, fontSize = 12.sp)
             } else if (step != null) {
                 StepBody(
                     step, acted, startedAt, prevRate, calib, marks, cui.node, cui.secondsLeft, cui.message, st.weightG, st.vacuumKpa, fgText,
@@ -218,25 +221,25 @@ fun WizardScreen(vm: AppViewModel) {
             when {
                 idx == START -> {
                     val first = (0..7).firstOrNull { !persisted(it) }
-                    PrimaryButton(if (first == null) "Пройти заново" else "Начать с шага ${first + 1}", enabled = canStart) {
+                    PrimaryButton(if (first == null) S(R.string.s403) else S(R.string.s404, first + 1), enabled = canStart) {
                         for (i in 0..7) done[i] = if (first == null) false else persisted(i)
                         goTo(first ?: 0)
                     }
                     if (first != null && (0..7).any { persisted(it) }) {
                         TextButton(onClick = { for (i in 0..7) done[i] = false; goTo(0) }, modifier = Modifier.fillMaxWidth(), enabled = canStart) {
-                            Text("Пройти все заново", color = SrmColors.Accent)
+                            Text(S(R.string.s405), color = SrmColors.Accent)
                         }
                     }
                 }
-                idx == SUMMARY -> PrimaryButton("Готово") { vm.back() }
+                idx == SUMMARY -> PrimaryButton(S(R.string.s094)) { vm.back() }
                 step != null -> {
-                    val nextTitle = if (idx < 7) "Дальше: ${WSTEPS[idx + 1].title}" else "К итогу"
+                    val nextTitle = if (idx < 7) S(R.string.s406, WSTEPS[idx + 1].title) else S(R.string.s407)
                     when (step.kind) {
-                        Kind.TARE -> if (!acted) PrimaryButton("Тарировать", enabled = canStart) { vm.tareScale(); acted = true }
+                        Kind.TARE -> if (!acted) PrimaryButton(S(R.string.s151), enabled = canStart) { vm.tareScale(); acted = true }
                         else PrimaryButton(nextTitle) { next() }
-                        Kind.SCALE -> if (!acted) PrimaryButton("Применить масштаб", enabled = canStart && (knownG.toIntOrNull() ?: 0) > 0) { vm.calibrateScale(knownG.toIntOrNull() ?: 100); acted = true }
+                        Kind.SCALE -> if (!acted) PrimaryButton(S(R.string.s408), enabled = canStart && (knownG.toIntOrNull() ?: 0) > 0) { vm.calibrateScale(knownG.toIntOrNull() ?: 100); acted = true }
                         else PrimaryButton(nextTitle) { next() }
-                        Kind.VAC -> if (!acted) PrimaryButton("Обнулить", enabled = canStart) { vm.zeroVacuum(); acted = true }
+                        Kind.VAC -> if (!acted) PrimaryButton(S(R.string.s157), enabled = canStart) { vm.zeroVacuum(); acted = true }
                         else PrimaryButton(nextTitle) { next() }
                         Kind.NODE -> {
                             val node = step.node!!
@@ -244,14 +247,14 @@ fun WizardScreen(vm: AppViewModel) {
                             val result = !running && acted && (calib[node]?.at ?: 0L) >= startedAt
                             when {
                                 running -> OutlinedButton(onClick = { vm.calibrator.cancel() }, modifier = Modifier.fillMaxWidth().height(54.dp)) {
-                                    Text("Отмена", color = SrmColors.Text, fontSize = 16.sp)
+                                    Text(S(R.string.s148), color = SrmColors.Text, fontSize = 16.sp)
                                 }
                                 result -> {
                                     PrimaryButton(nextTitle) { next() }
-                                    TextButton(onClick = { acted = false }, modifier = Modifier.fillMaxWidth()) { Text("Повторить этот шаг", color = SrmColors.Accent) }
+                                    TextButton(onClick = { acted = false }, modifier = Modifier.fillMaxWidth()) { Text(S(R.string.s409), color = SrmColors.Accent) }
                                 }
-                                acted -> PrimaryButton("Повторить", enabled = canStart) { acted = false }
-                                else -> PrimaryButton("Начать", enabled = canStart) {
+                                acted -> PrimaryButton(S(R.string.s410), enabled = canStart) { acted = false }
+                                else -> PrimaryButton(S(R.string.s411), enabled = canStart) {
                                     prevRate = calib[node]?.gramsPerSec
                                     startedAt = System.currentTimeMillis()
                                     acted = true
@@ -261,15 +264,15 @@ fun WizardScreen(vm: AppViewModel) {
                         }
                         Kind.FG -> {
                             val fgDone = (marks["fg"] ?: 0L) >= startedAt && startedAt > 0L
-                            if (fgDone) PrimaryButton("К итогу") { next() }
-                            else PrimaryButton("Применить", enabled = canStart && !demo && !alarm && (revs.toFloatOrNull() ?: 0f) > 0f) {
+                            if (fgDone) PrimaryButton(S(R.string.s407)) { next() }
+                            else PrimaryButton(S(R.string.s166), enabled = canStart && !demo && !alarm && (revs.toFloatOrNull() ?: 0f) > 0f) {
                                 vm.fgCalApply(revs.toFloatOrNull() ?: 0f)
                             }
                         }
                     }
                     if (!(step.kind == Kind.NODE && cui.node == step.node)) {
                         TextButton(onClick = { goTo(if (idx < 7) idx + 1 else SUMMARY) }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Пропустить шаг", color = SrmColors.Accent)
+                            Text(S(R.string.s412), color = SrmColors.Accent)
                         }
                     }
                 }
@@ -305,30 +308,30 @@ private fun StepBody(
             Text(step.title, color = SrmColors.Text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             when (step.kind) {
                 Kind.TARE -> {
-                    Text("Уберите всё с платформы весов: платформа должна быть пустой.", color = SrmColors.Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
+                    Text(S(R.string.s413), color = SrmColors.Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Chip("Вес ${fmtG(weight)}", true)
-                        Chip(if (stable) "Стабильно" else "Меняется", stable)
+                        Chip(S(R.string.s414, fmtG(weight)), true)
+                        Chip(if (stable) S(R.string.s415) else S(R.string.s416), stable)
                     }
-                    if (acted) DoneLine("Тара задана")
+                    if (acted) DoneLine(S(R.string.s417))
                 }
                 Kind.SCALE -> {
-                    Text("Поставьте гирю в центр платформы (после тары) и дождитесь, когда показание перестанет меняться.", color = SrmColors.Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
+                    Text(S(R.string.s418), color = SrmColors.Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Chip("Вес ${fmtG(weight)}", true)
-                        Chip(if (stable) "Стабильно" else "Меняется", stable)
+                        Chip(S(R.string.s414, fmtG(weight)), true)
+                        Chip(if (stable) S(R.string.s415) else S(R.string.s416), stable)
                     }
                     OutlinedTextField(
-                        knownG, onKnownG, label = { Text("Масса груза, г") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        knownG, onKnownG, label = { Text(S(R.string.s419)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        supportingText = { Text("Нет гири 100 г: возьмите любой известный груз и введите его массу", fontSize = 11.sp) },
+                        supportingText = { Text(S(R.string.s420), fontSize = 11.sp) },
                     )
-                    if (acted) DoneLine("Масштаб задан")
+                    if (acted) DoneLine(S(R.string.s421))
                 }
                 Kind.VAC -> {
-                    Text("Снимите колпак или откройте клапан: датчик должен быть при атмосферном давлении.", color = SrmColors.Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
-                    Chip("Сейчас ${fmt1(vacuum)} кПа", true)
-                    if (acted) DoneLine("Ноль вакуума задан")
+                    Text(S(R.string.s422), color = SrmColors.Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
+                    Chip(S(R.string.s423, fmt1(vacuum)), true)
+                    if (acted) DoneLine(S(R.string.s424))
                 }
                 Kind.NODE -> {
                     val node = step.node!!
@@ -336,39 +339,39 @@ private fun StepBody(
                     val entry = calib[node]
                     val result = !running && acted && (entry?.at ?: 0L) >= startedAt
                     if (running) {
-                        Text("Узел работает. Не трогайте стакан.", color = SrmColors.Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
-                        Text("$secondsLeft с", color = SrmColors.Text, fontSize = 44.sp, fontWeight = FontWeight.SemiBold)
+                        Text(S(R.string.s425), color = SrmColors.Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
+                        Text(S(R.string.s145, secondsLeft), color = SrmColors.Text, fontSize = 44.sp, fontWeight = FontWeight.SemiBold)
                         LinearProgressIndicator(
                             progress = { 1f - secondsLeft.toFloat() / Calibrator.RUN_SECONDS },
                             modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
                             color = SrmColors.Accent, trackColor = Color.White.copy(alpha = 0.10f),
                         )
-                        Chip("Вес ${fmtG(weight)}", false)
+                        Chip(S(R.string.s414, fmtG(weight)), false)
                     } else if (result && entry != null) {
                         Icon(Icons.Filled.CheckCircle, null, tint = SrmColors.Ok, modifier = Modifier.size(56.dp))
-                        Text("${rateText(entry.gramsPerSec)} г/с", color = SrmColors.Text, fontSize = 34.sp, fontWeight = FontWeight.SemiBold)
-                        Text("≈ ${fmt1(entry.gramsPerSec * Calibrator.RUN_SECONDS)} г за ${Calibrator.RUN_SECONDS} с" +
-                            (prevRate?.let { " · прошлый раз ${rateText(it)} г/с" } ?: ""), color = SrmColors.Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+                        Text(S(R.string.s426, rateText(entry.gramsPerSec)), color = SrmColors.Text, fontSize = 34.sp, fontWeight = FontWeight.SemiBold)
+                        Text(S(R.string.s427, fmt1(entry.gramsPerSec * Calibrator.RUN_SECONDS), Calibrator.RUN_SECONDS) +
+                            (prevRate?.let { S(R.string.s428, rateText(it)) } ?: ""), color = SrmColors.Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
                         if (prevRate != null && prevRate > 0f) {
                             val pct = (entry.gramsPerSec - prevRate) / prevRate * 100f
-                            if (abs(pct) <= 10f) Text("Отличие от прошлой калибровки ${fmt1(abs(pct))} %, это нормально", color = SrmColors.Ok, fontSize = 13.sp, textAlign = TextAlign.Center)
-                            else Text("Отличие ${fmt1(abs(pct))} %: проверьте, нет ли воздуха в трубке и хватает ли жидкости в ёмкости", color = SrmColors.PumpC, fontSize = 13.sp, textAlign = TextAlign.Center)
+                            if (abs(pct) <= 10f) Text(S(R.string.s429, fmt1(abs(pct))), color = SrmColors.Ok, fontSize = 13.sp, textAlign = TextAlign.Center)
+                            else Text(S(R.string.s430, fmt1(abs(pct))), color = SrmColors.PumpC, fontSize = 13.sp, textAlign = TextAlign.Center)
                         }
                     } else if (acted) {
-                        Text(message ?: "Калибровка не завершена", color = SrmColors.Danger, fontSize = 14.sp, textAlign = TextAlign.Center)
+                        Text(message ?: S(R.string.s431), color = SrmColors.Danger, fontSize = 14.sp, textAlign = TextAlign.Center)
                     } else {
-                        Text("Пустой стакан на весах, трубка этого узла в ёмкости. Узел работает ${Calibrator.RUN_SECONDS} с, приложение считает граммы в секунду.",
+                        Text(S(R.string.s432, Calibrator.RUN_SECONDS),
                             color = SrmColors.Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
-                        if (entry != null) Chip("Сейчас ${rateText(entry.gramsPerSec)} г/с", true)
+                        if (entry != null) Chip(S(R.string.s433, rateText(entry.gramsPerSec)), true)
                     }
                 }
                 Kind.FG -> {
                     val fgDone = (marks["fg"] ?: 0L) >= startedAt && startedAt > 0L
-                    Text("Мешалка вращается 10 с только внизу. Опустите её кнопкой «вниз» на приборе, нажмите «Старт», посчитайте обороты выходного вала и введите число. Шаг можно пропустить: плата хранит прошлое значение.",
+                    Text(S(R.string.s434),
                         color = SrmColors.Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
-                    OutlinedButton(onClick = onStartFg, enabled = canStart && fgAllowed) { Text("Старт 10 с", color = SrmColors.Text) }
+                    OutlinedButton(onClick = onStartFg, enabled = canStart && fgAllowed) { Text(S(R.string.s164), color = SrmColors.Text) }
                     OutlinedTextField(
-                        revs, onRevs, label = { Text("Оборотов") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        revs, onRevs, label = { Text(S(R.string.s165)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     )
                     if (fgText.isNotEmpty()) Text(fgText, color = if (fgDone) SrmColors.Ok else SrmColors.Text, fontSize = 13.sp, textAlign = TextAlign.Center)

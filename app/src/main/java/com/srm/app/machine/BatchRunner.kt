@@ -1,5 +1,8 @@
 package com.srm.app.machine
 
+
+import com.srm.app.S
+import com.srm.app.R
 import androidx.compose.ui.graphics.Color
 import com.srm.app.ble.LinkState
 import com.srm.app.ble.Node
@@ -84,7 +87,7 @@ class BatchRunner(
         if (short != null) {
             _ui.value = BatchUi(
                 recipe.name, active = false,
-                error = "Не хватает: ${componentName(short)}. Нужно ${"%.1f".format(recipe.grams(short))} г, в ёмкости ${"%.1f".format(stock(short))} г",
+                error = S(R.string.s043, componentName(short), "%.1f".format(recipe.grams(short)), "%.1f".format(stock(short))),
             )
             _events.tryEmit(BatchEvent.ALARM)
             return
@@ -92,7 +95,7 @@ class BatchRunner(
         if (recipe.grams(Node.PUMP_C) > 0.001f && !ble.state.value.zeroValid) {
             _ui.value = BatchUi(
                 recipe.name, active = false,
-                error = "Нулевое положение мешалки не задано. Нажмите на приборе кнопку «вниз», установите мешалку как нужно, затем кнопку «вверх»",
+                error = S(R.string.s044),
             )
             _events.tryEmit(BatchEvent.ALARM)
             return
@@ -136,7 +139,7 @@ class BatchRunner(
         job?.cancel()
         machine.stopAll()
         paused = false
-        _ui.update { it.copy(active = false, paused = false, error = "Остановлено") }
+        _ui.update { it.copy(active = false, paused = false, error = S(R.string.s001)) }
     }
 
     fun reset() {
@@ -147,11 +150,11 @@ class BatchRunner(
     private fun now() = System.currentTimeMillis()
 
     private fun ensureLink() {
-        if (ble.link.value != LinkState.READY) throw BatchError("Связь потеряна. Плата остановила узлы")
+        if (ble.link.value != LinkState.READY) throw BatchError(S(R.string.s045))
         val st = ble.state.value
-        if (st.mixerFault) throw BatchError("Мешалка не вращается: заклинило или нет сигнала оборотов. Проверьте стакан и мешалку")
-        if (st.liftFault) throw BatchError("Подъёмник не дошёл до концевика за 30 с")
-        if (st.error) throw BatchError("Плата сообщает об ошибке")
+        if (st.mixerFault) throw BatchError(S(R.string.s046))
+        if (st.liftFault) throw BatchError(S(R.string.s047))
+        if (st.error) throw BatchError(S(R.string.s010))
     }
 
     private fun modStage(i: Int, f: (StageUi) -> StageUi) =
@@ -168,13 +171,13 @@ class BatchRunner(
         fun timed(title: String, color: Color, sec: Float) = StageUi(title, color, sec, 0f, StageStatus.PENDING, true)
         val list = mutableListOf<StageUi>()
         first.filter { recipe.grams(it) > 0.001f }.forEach { list += dose(it) }
-        list += timed("Перемешивание", mixColor, st.mixSeconds.toFloat())
+        list += timed(S(R.string.s048), mixColor, st.mixSeconds.toFloat())
         if (recipe.grams(Node.PUMP_C) > 0.001f) {
-            list += timed("Стекание остатков", waitColor, st.dripSeconds.toFloat())
+            list += timed(S(R.string.s049), waitColor, st.dripSeconds.toFloat())
             list += dose(Node.PUMP_C)
-            list += timed("Перемешивание 2", mixColor, st.mix2Seconds.toFloat())
+            list += timed(S(R.string.s050), mixColor, st.mix2Seconds.toFloat())
         }
-        list += timed("Отвинчивание мешалки", mixColor, st.unscrewMs / 1000f)
+        list += timed(S(R.string.s051), mixColor, st.unscrewMs / 1000f)
         return list
     }
 
@@ -236,7 +239,7 @@ class BatchRunner(
             modStage(i) { it.copy(done = got.coerceAtLeast(0f)) }
             dosed[node] = got.coerceAtLeast(0f)
             if (got >= target - 0.15f) break
-            if (got > stock(node) + 0.5f) throw BatchError("Закончился компонент: ${componentName(node)}")
+            if (got > stock(node) + 0.5f) throw BatchError(S(R.string.s052, componentName(node)))
             val remaining = target - got
             val speed = if (remaining < rate * 1.2f + 0.4f) settings().slowPercent else 100
             if (speed != issued) {
@@ -247,8 +250,8 @@ class BatchRunner(
                 lastGot = got
                 lastProgressAt = now()
             }
-            if (now() - lastProgressAt > settings().stallSeconds * 1000L) throw BatchError("Нет подачи: ${componentName(node)}")
-            if (now() - t0 > (target / rate * 4000f).toLong() + 20000L) throw BatchError("Превышено время дозирования")
+            if (now() - lastProgressAt > settings().stallSeconds * 1000L) throw BatchError(S(R.string.s053, componentName(node)))
+            if (now() - t0 > (target / rate * 4000f).toLong() + 20000L) throw BatchError(S(R.string.s054))
             delay(100)
         }
         machine.stop(node)
@@ -314,7 +317,7 @@ class BatchRunner(
                 if (mixer != 0) machine.run(Node.MIXER, mixer)
                 issued = true
             }
-            if (now() - t0 > 25000L) throw BatchError("Мешалка не дошла до концевика")
+            if (now() - t0 > 25000L) throw BatchError(S(R.string.s055))
             delay(50)
         }
         machine.stop(Node.LIFT)
@@ -361,14 +364,14 @@ class BatchRunner(
         val st = settings()
         machine.stop(Node.MIXER)
         delay(500)
-        if (!ble.state.value.zeroValid) throw BatchError("Нулевое положение мешалки потеряно. Опустите головку, установите мешалку и нажмите кнопку «вверх»")
+        if (!ble.state.value.zeroValid) throw BatchError(S(R.string.s056))
         ble.send(SrmProtocol.command(SrmProtocol.CMD_MIX_PARK, st.parkSpeed, 0))
         delay(450)
         val t0 = now()
         while (!ble.state.value.parkDone) {
             ensureLink()
             delay(50)
-            if (now() - t0 > 25000L) throw BatchError("Мешалка не встала в нулевой угол")
+            if (now() - t0 > 25000L) throw BatchError(S(R.string.s057))
         }
         delay(300)
     }
@@ -387,7 +390,7 @@ class BatchRunner(
             delay(50)
             val ms = now() - t0
             modStage(i) { it.copy(done = (ms / 1000f).coerceAtMost(st.unscrewMs / 1000f)) }
-            if (ms > st.unscrewMs + 2000L) throw BatchError("Отвинчивание мешалки не завершилось")
+            if (ms > st.unscrewMs + 2000L) throw BatchError(S(R.string.s058))
         }
         delay(300)
         modStage(i) { it.copy(status = StageStatus.DONE, done = (now() - t0) / 1000f) }

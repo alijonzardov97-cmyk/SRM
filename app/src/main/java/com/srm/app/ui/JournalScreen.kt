@@ -1,5 +1,8 @@
 package com.srm.app.ui
 
+
+import com.srm.app.S
+import com.srm.app.R
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -58,9 +61,9 @@ private fun dayKey(t: Long): Int {
 private fun dayLabel(t: Long): String {
     val now = System.currentTimeMillis()
     return when (dayKey(t)) {
-        dayKey(now) -> "Сегодня"
-        dayKey(now - 86_400_000L) -> "Вчера"
-        else -> SimpleDateFormat("d MMMM", Locale("ru")).format(Date(t))
+        dayKey(now) -> S(R.string.s212)
+        dayKey(now - 86_400_000L) -> S(R.string.s213)
+        else -> SimpleDateFormat("d MMMM", Locale.getDefault()).format(Date(t))
     }
 }
 
@@ -81,30 +84,30 @@ fun JournalScreen(vm: AppViewModel) {
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        ScreenTitle("Журнал событий", onBack = { vm.back() }) {
+        ScreenTitle(S(R.string.s214), onBack = { vm.back() }) {
             IconButton(onClick = {
                 if (items.isNotEmpty()) {
                     val send = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
-                        putExtra(Intent.EXTRA_SUBJECT, "Журнал событий SRM")
+                        putExtra(Intent.EXTRA_SUBJECT, S(R.string.s215))
                         putExtra(Intent.EXTRA_TEXT, vm.eventLog.toCsv())
                     }
-                    ctx.startActivity(Intent.createChooser(send, "Отправить журнал"))
+                    ctx.startActivity(Intent.createChooser(send, S(R.string.s216)))
                 }
-            }) { Icon(Icons.Filled.Share, contentDescription = "Отправить журнал", tint = SrmColors.Muted) }
+            }) { Icon(Icons.Filled.Share, contentDescription = S(R.string.s216), tint = SrmColors.Muted) }
             IconButton(onClick = { if (items.isNotEmpty()) confirmClear = true }) {
-                Icon(Icons.Filled.Delete, contentDescription = "Очистить журнал", tint = SrmColors.Muted)
+                Icon(Icons.Filled.Delete, contentDescription = S(R.string.s217), tint = SrmColors.Muted)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChipBox("Все ${items.size}", filter == LogFilter.ALL) { filter = LogFilter.ALL }
-            FilterChipBox("Ошибки $errors", filter == LogFilter.ERRORS) { filter = LogFilter.ERRORS }
-            FilterChipBox("Связь $links", filter == LogFilter.LINK) { filter = LogFilter.LINK }
+            FilterChipBox(S(R.string.s218, items.size), filter == LogFilter.ALL) { filter = LogFilter.ALL }
+            FilterChipBox(S(R.string.s219, errors), filter == LogFilter.ERRORS) { filter = LogFilter.ERRORS }
+            FilterChipBox(S(R.string.s220, links), filter == LogFilter.LINK) { filter = LogFilter.LINK }
         }
         if (shown.isEmpty()) {
             GlassCard {
-                Text(if (items.isEmpty()) "Записей пока нет" else "В этом разделе записей нет", color = SrmColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text("Здесь появятся ошибки партии и платы, обрывы связи и завершённые партии.", color = SrmColors.Muted, fontSize = 13.sp)
+                Text(if (items.isEmpty()) S(R.string.s221) else S(R.string.s222), color = SrmColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(S(R.string.s223), color = SrmColors.Muted, fontSize = 13.sp)
             }
         } else {
             val groups = shown.groupBy { dayKey(it.at) }
@@ -123,12 +126,12 @@ fun JournalScreen(vm: AppViewModel) {
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text("Очистить журнал?") },
-            text = { Text("Все записи будут удалены, вернуть их нельзя.") },
+            title = { Text(S(R.string.s224)) },
+            text = { Text(S(R.string.s225)) },
             confirmButton = {
-                TextButton(onClick = { vm.eventLog.clear(); confirmClear = false }) { Text("Очистить", color = SrmColors.Danger) }
+                TextButton(onClick = { vm.eventLog.clear(); confirmClear = false }) { Text(S(R.string.s226), color = SrmColors.Danger) }
             },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Отмена") } },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(S(R.string.s148)) } },
         )
     }
 }

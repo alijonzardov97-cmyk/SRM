@@ -1,5 +1,8 @@
 package com.srm.app.ui
 
+
+import com.srm.app.S
+import com.srm.app.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,19 +73,19 @@ fun DosingScreen(vm: AppViewModel) {
     val st by vm.ble.state.collectAsState()
     val cur = ui.stages.firstOrNull { it.status == StageStatus.ACTIVE }
     val frac = cur?.let { (it.done / it.target.coerceAtLeast(0.001f)).coerceIn(0f, 1f) } ?: 0f
-    val unscrewDone = !ui.finished && ui.stages.lastOrNull()?.let { it.title.startsWith("Отвинч") && it.status == StageStatus.DONE } == true
+    val unscrewDone = !ui.finished && ui.stages.lastOrNull()?.let { it.title.startsWith(S(R.string.s186)) && it.status == StageStatus.DONE } == true
     val scene = when {
         ui.finished -> Scene.DONE
         cur == null -> if (unscrewDone) Scene.UNSCREW else Scene.IDLE
-        cur.title.startsWith("Стекание") -> Scene.DRIP
-        cur.title.startsWith("Отвинч") -> Scene.UNSCREW
+        cur.title.startsWith(S(R.string.s187)) -> Scene.DRIP
+        cur.title.startsWith(S(R.string.s186)) -> Scene.UNSCREW
         cur.isMix -> Scene.MIX
         cur.color == AugerColor -> Scene.POWDER
         else -> Scene.LIQUID
     }
     val doseStages = ui.stages.filter { !it.isMix }
     val layers = doseStages.map { it.color to it.done }
-    val mixes = ui.stages.filter { it.isMix && it.title.startsWith("Перемешивание") }
+    val mixes = ui.stages.filter { it.isMix && it.title.startsWith(S(R.string.s048)) }
     fun mixFrac(i: Int): Float {
         val m = mixes.getOrNull(i) ?: return 0f
         return when (m.status) {
@@ -115,7 +118,7 @@ fun DosingScreen(vm: AppViewModel) {
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenTitle("Дозирование", "${ui.recipeName.ifEmpty { vm.selected.name }} · 100 г")
+        ScreenTitle(S(R.string.s188), S(R.string.s189, ui.recipeName.ifEmpty { vm.selected.name }))
 
         GlassCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -123,14 +126,14 @@ fun DosingScreen(vm: AppViewModel) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (cur != null) {
                         Text(cur.title, color = SrmColors.Text, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                        if (cur.isMix) Text(if (cur.target >= 60f) "${cur.done.toInt()} / ${cur.target.toInt()} с" else "${fmt1(cur.done)} / ${fmt1(cur.target)} с", color = SrmColors.Accent, fontSize = 15.sp)
-                        else Text("${fmt1(cur.done)} / ${fmt1(cur.target)} г", color = SrmColors.Accent, fontSize = 15.sp)
+                        if (cur.isMix) Text(if (cur.target >= 60f) S(R.string.s190, cur.done.toInt(), cur.target.toInt()) else S(R.string.s190, fmt1(cur.done), fmt1(cur.target)), color = SrmColors.Accent, fontSize = 15.sp)
+                        else Text(S(R.string.s191, fmt1(cur.done), fmt1(cur.target)), color = SrmColors.Accent, fontSize = 15.sp)
                     } else if (ui.finished) {
-                        Text("Готово", color = SrmColors.Ok, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(S(R.string.s094), color = SrmColors.Ok, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                     }
-                    if (cur?.isMix == true && st.mixerRpm > 0) Text("Мешалка  ${st.mixerRpm} об/мин", color = SrmColors.Accent, fontSize = 13.sp)
-                    Text("Вакуум  ${fmt1(st.vacuumKpa)} кПа", color = SrmColors.Muted, fontSize = 13.sp)
-                    Text("Общий вес  ${fmtG(st.weightG)}", color = SrmColors.Muted, fontSize = 13.sp)
+                    if (cur?.isMix == true && st.mixerRpm > 0) Text(S(R.string.s192, st.mixerRpm), color = SrmColors.Accent, fontSize = 13.sp)
+                    Text(S(R.string.s193, fmt1(st.vacuumKpa)), color = SrmColors.Muted, fontSize = 13.sp)
+                    Text(S(R.string.s194, fmtG(st.weightG)), color = SrmColors.Muted, fontSize = 13.sp)
                 }
             }
         }
@@ -145,9 +148,9 @@ fun DosingScreen(vm: AppViewModel) {
                         modifier = Modifier.padding(start = 10.dp).weight(1f))
                     Text(
                         when {
-                            s.isMix && s.status == StageStatus.PENDING -> if (s.target >= 60f) "${(s.target / 60f).toInt()} мин" else "${fmt1(s.target)} с"
-                            s.isMix -> if (s.target >= 60f) "${s.done.toInt()} / ${s.target.toInt()} с" else "${fmt1(s.done)} / ${fmt1(s.target)} с"
-                            s.status == StageStatus.PENDING -> "цель ${fmtG(s.target)}"
+                            s.isMix && s.status == StageStatus.PENDING -> if (s.target >= 60f) S(R.string.s004, (s.target / 60f).toInt()) else S(R.string.s145, fmt1(s.target))
+                            s.isMix -> if (s.target >= 60f) S(R.string.s190, s.done.toInt(), s.target.toInt()) else S(R.string.s190, fmt1(s.done), fmt1(s.target))
+                            s.status == StageStatus.PENDING -> S(R.string.s195, fmtG(s.target))
                             else -> "${fmt1(s.done)} / ${fmtG(s.target)}"
                         },
                         color = if (s.status == StageStatus.DONE) SrmColors.Ok else SrmColors.Text, fontSize = 13.sp,
@@ -163,15 +166,15 @@ fun DosingScreen(vm: AppViewModel) {
                 OutlinedButton(
                     onClick = { if (ui.paused) vm.runner.resume() else vm.runner.pause() },
                     modifier = Modifier.weight(1f).height(56.dp), shape = RoundedCornerShape(16.dp),
-                ) { Text(if (ui.paused) "Продолжить" else "Пауза", color = SrmColors.Text, fontWeight = FontWeight.Bold) }
+                ) { Text(if (ui.paused) S(R.string.s196) else S(R.string.s197), color = SrmColors.Text, fontWeight = FontWeight.Bold) }
                 Button(
                     onClick = { vm.emergencyStop() },
                     modifier = Modifier.weight(1f).height(56.dp), shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(SrmColors.Danger, Color.White),
-                ) { Text("Стоп", fontWeight = FontWeight.ExtraBold) }
+                ) { Text(S(R.string.s109), fontWeight = FontWeight.ExtraBold) }
             }
         } else {
-            PrimaryButton(if (ui.finished) "На главную" else "К партии") {
+            PrimaryButton(if (ui.finished) S(R.string.s198) else S(R.string.s199)) {
                 vm.runner.reset()
                 vm.go(if (ui.finished) Screen.Home else Screen.Batch)
             }

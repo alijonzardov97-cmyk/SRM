@@ -1,5 +1,8 @@
 package com.srm.app.machine
 
+
+import com.srm.app.S
+import com.srm.app.R
 import com.srm.app.ble.LinkState
 import com.srm.app.ble.Node
 import kotlinx.coroutines.CancellationException
@@ -32,24 +35,24 @@ class ServiceRunner(private val scope: CoroutineScope, private val machine: Mach
     fun run(title: String, outputs: List<Pair<Node, Int>>, seconds: Int) {
         if (isActive || outputs.isEmpty()) return
         if (ble.link.value != LinkState.READY) {
-            _ui.value = ServiceUi(message = "Нет связи с прибором")
+            _ui.value = ServiceUi(message = S(R.string.s093))
             return
         }
         _ui.value = ServiceUi(active = true, title = title, total = seconds, left = seconds)
         job = scope.launch {
-            var result: String? = "Готово"
+            var result: String? = S(R.string.s094)
             try {
                 outputs.forEach { (n, v) -> machine.run(n, v) }
                 var ms = 0L
                 while (ms < seconds * 1000L) {
-                    if (ble.link.value != LinkState.READY) { result = "Связь потеряна, узлы остановлены"; break }
-                    if (ble.state.value.error) { result = "Плата сообщает об ошибке"; break }
+                    if (ble.link.value != LinkState.READY) { result = S(R.string.s095); break }
+                    if (ble.state.value.error) { result = S(R.string.s010); break }
                     delay(200)
                     ms += 200
                     _ui.update { it.copy(left = (seconds - (ms / 1000L).toInt()).coerceAtLeast(0)) }
                 }
             } catch (e: CancellationException) {
-                result = "Остановлено"
+                result = S(R.string.s001)
                 throw e
             } finally {
                 machine.stopAll()
