@@ -78,11 +78,11 @@ class Store(ctx: Context) {
     }
     // ---- отметки «калибровка выполнена»: плата хранит значения сама, но не сообщает, задавались ли они ----
     fun loadMarks(): Map<String, Long> = MARK_KEYS.mapNotNull { k ->
-        val t = p.getLong("mark_$k", 0L)
+        val t = p.getLong("mark_${k}", 0L)
         if (t > 0L) k to t else null
     }.toMap()
 
-    fun saveMark(key: String, at: Long) { p.edit().putLong("mark_$key", at).apply() }
+    fun saveMark(key: String, at: Long) { p.edit().putLong("mark_${key}", at).apply() }
 
     // ---- резервная копия: калибровки насосов, рецепты, параметры, остатки, отметки ----
     fun exportJson(): String {

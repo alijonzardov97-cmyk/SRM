@@ -1,5 +1,7 @@
 package com.srm.app.test
 
+
+import com.srm.app.S
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -63,11 +65,11 @@ private data class Lab(val text: String, val color: Color, val target: T)
 
 private val LABELS = listOf(
     Lab("N1 · A", Color(0xFF5AA9FF), T.PA), Lab("N2 · B", Color(0xFF9B7BFF), T.PB),
-    Lab("N3 · C", Color(0xFFFFA95C), T.PC), Lab("N4 шнек", Color(0xFFFFE14D), T.AUGER),
-    Lab("OPT1 верх", Color(0xFFFF9A3C), T.LIFT), Lab("OPT2 низ", Color(0xFFFF9A3C), T.LIFT),
-    Lab("JGB37", Color(0xFFFF6BD6), T.MIX), Lab("весы", Color(0xFFF2F4F8), T.SCALE),
-    Lab("светодиод", Color(0xFFFF4D4D), T.LED), Lab("вибромотор", Color(0xFF3DDCFF), T.VIB),
-    Lab("клапан", Color(0xFF8793FF), T.VALVE), Lab("вакуум", Color(0xFF8793FF), T.VAC),
+    Lab("N3 · C", Color(0xFFFFA95C), T.PC), Lab(S(R.string.s096), Color(0xFFFFE14D), T.AUGER),
+    Lab(S(R.string.s097), Color(0xFFFF9A3C), T.LIFT), Lab(S(R.string.s098), Color(0xFFFF9A3C), T.LIFT),
+    Lab("JGB37", Color(0xFFFF6BD6), T.MIX), Lab(S(R.string.s099), Color(0xFFF2F4F8), T.SCALE),
+    Lab(S(R.string.s100), Color(0xFFFF4D4D), T.LED), Lab(S(R.string.s101), Color(0xFF3DDCFF), T.VIB),
+    Lab(S(R.string.s102), Color(0xFF8793FF), T.VALVE), Lab(S(R.string.s103), Color(0xFF8793FF), T.VAC),
 )
 
 private fun skeletonOf(sel: T?): Int = when (sel) {
@@ -99,8 +101,8 @@ fun TestScreen(vm: AppViewModel) {
         Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        ScreenTitle("Проверка узлов", onBack = { vm.back() }) {
-            Text("$done из ${T.entries.size}", color = OK, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+        ScreenTitle(S(R.string.s104), onBack = { vm.back() }) {
+            Text(S(R.string.s105, done, T.entries.size), color = OK, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = 4.dp))
         }
 
@@ -110,7 +112,7 @@ fun TestScreen(vm: AppViewModel) {
         if (st.opt1Top) lastPos = true else if (st.opt2Bottom) lastPos = false
         val up = when { lift == null -> lastPos; lift > 0 -> true; else -> false }
 
-        if (locked) Text("$busyReason: проверка узлов недоступна", color = SrmColors.Danger, fontSize = 13.sp)
+        if (locked) Text(S(R.string.s106, busyReason), color = SrmColors.Danger, fontSize = 13.sp)
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Skeleton(
                 sel = current, mixerUp = up, spin = spin,
@@ -122,7 +124,7 @@ fun TestScreen(vm: AppViewModel) {
         Box(
             Modifier.fillMaxWidth().height(32.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.07f)),
             contentAlignment = Alignment.Center,
-        ) { Text("> $msg", color = SrmColors.Muted, fontSize = 13.sp) }
+        ) { Text("> ${msg}", color = SrmColors.Muted, fontSize = 13.sp) }
 
         // сетка результатов 4 в ряд
         T.entries.chunked(4).forEach { row ->
@@ -138,7 +140,7 @@ fun TestScreen(vm: AppViewModel) {
                         Text(t.short, color = SrmColors.Text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
                             fontFamily = FontFamily.Monospace, letterSpacing = 0.3.sp)
                         Text(
-                            when (r) { Res.OK -> "ОК"; Res.RUN -> "…"; Res.FAIL -> "сбой"; null -> "—" },
+                            when (r) { Res.OK -> S(R.string.s107); Res.RUN -> "…"; Res.FAIL -> S(R.string.s108); null -> "—" },
                             color = when (r) { Res.OK -> OK; Res.RUN -> SrmColors.Accent; Res.FAIL -> SrmColors.Danger; null -> Color(0xFF7E889B) },
                             fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
                         )
@@ -153,7 +155,7 @@ fun TestScreen(vm: AppViewModel) {
             modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(
                 if (tester.busy) SrmColors.Danger else SrmColors.Accent, if (tester.busy) Color.White else SrmColors.Ink),
-        ) { Text(if (tester.busy) "Стоп" else "Проверить всё", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+        ) { Text(if (tester.busy) S(R.string.s109) else S(R.string.s110), fontSize = 17.sp, fontWeight = FontWeight.Bold) }
     }
 }
 
@@ -175,7 +177,7 @@ private fun Skeleton(
             -1f, 1f, infiniteRepeatable(tween(125, easing = LinearEasing), RepeatMode.Reverse), label = "wobv",
         )
         Image(
-            painterResource(R.drawable.sk_mixer), contentDescription = "Мешалка",
+            painterResource(R.drawable.sk_mixer), contentDescription = S(R.string.s071),
             modifier = Modifier.offset(232.dp + (if (spin) wob.dp else 0.dp), 133.dp + shift).size(66.dp, 148.dp).alpha(mixAlpha),
             contentScale = ContentScale.FillBounds,
         )
@@ -219,6 +221,6 @@ private fun SkeletonLayers(target: Int) {
         }
     }
     val m = Modifier.offset(112.dp, 0.dp).size(236.dp, 340.dp)
-    Image(painterResource(bottom), contentDescription = "Скелет установки", modifier = m, contentScale = ContentScale.FillBounds)
+    Image(painterResource(bottom), contentDescription = S(R.string.s111), modifier = m, contentScale = ContentScale.FillBounds)
     Image(painterResource(top), contentDescription = null, modifier = m.alpha(a.value), contentScale = ContentScale.FillBounds)
 }

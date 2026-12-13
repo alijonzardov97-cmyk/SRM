@@ -1,5 +1,8 @@
 package com.srm.app.ui
 
+
+import com.srm.app.S
+import com.srm.app.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -96,14 +99,14 @@ private fun caffeine(): Mol {
     for ((m, n) in listOf(10 to 1, 12 to 3, 13 to 6)) {
         for (h in methylH(atoms[m], atoms[n])) { atoms.add(h); bonds.add(Bd(m, atoms.size - 1)) }
     }
-    return Mol("Кофеин", atoms, bonds, -0.3f, 0.3f)
+    return Mol(S(R.string.s378), atoms, bonds, -0.3f, 0.3f)
 }
 
 private fun benzene(): Mol {
     val c = (0 until 6).map { k -> val a = k * PI / 3; at(cos(a), sin(a), 0.0, El.C) }
     val atoms = withH(c, 1.05f)
     val bonds = autoBonds(atoms, 1.05f).map { if (it.b < 6 && it.a % 2 == 0 && it.b == it.a + 1) Bd(it.a, it.b, 2) else it }
-    return Mol("Бензол", atoms, bonds, -0.75f, 0.3f)
+    return Mol(S(R.string.s379), atoms, bonds, -0.75f, 0.3f)
 }
 
 private fun naphthalene(): Mol {
@@ -114,7 +117,7 @@ private fun naphthalene(): Mol {
         if (s.none { hypot(it.x - p.x, it.y - p.y) < 1e-3f }) s.add(p)
     }
     val atoms = withH(s, 1.05f)
-    return Mol("Нафталин", atoms, autoBonds(atoms, 1.05f), -0.8f, 0.3f)
+    return Mol(S(R.string.s380), atoms, autoBonds(atoms, 1.05f), -0.8f, 0.3f)
 }
 
 private fun coronene(): Mol {
@@ -127,7 +130,7 @@ private fun coronene(): Mol {
         if (s.none { hypot(it.x - p.x, it.y - p.y) < 1e-3f }) s.add(p)
     }
     val atoms = withH(s, 1.05f)
-    return Mol("Коронен", atoms, autoBonds(atoms, 1.05f), -0.85f, 0.3f)
+    return Mol(S(R.string.s381), atoms, autoBonds(atoms, 1.05f), -0.85f, 0.3f)
 }
 
 private fun cyclohexane(): Mol {
@@ -139,7 +142,7 @@ private fun cyclohexane(): Mol {
         atoms.add(At(c.x, c.y, c.z + z * 0.85f, El.H))
         atoms.add(At(c.x * 1.75f, c.y * 1.75f, c.z + z * 0.3f, El.H))
     }
-    return Mol("Циклогексан", atoms, autoBonds(atoms, 1.2f, skipHH = true), -0.5f, 0.4f)
+    return Mol(S(R.string.s382), atoms, autoBonds(atoms, 1.2f, skipHH = true), -0.5f, 0.4f)
 }
 
 private fun methane(): Mol {
@@ -148,7 +151,7 @@ private fun methane(): Mol {
         at(0.0, 0.0, 0.0, El.C),
         at(s, s, s, El.H), at(s, -s, -s, El.H), at(-s, s, -s, El.H), at(-s, -s, s, El.H),
     )
-    return Mol("Метан", atoms, autoBonds(atoms, 1.1f), -0.4f, 0.6f)
+    return Mol(S(R.string.s383), atoms, autoBonds(atoms, 1.1f), -0.4f, 0.6f)
 }
 
 private val MOLS: List<Mol> by lazy { listOf(caffeine(), benzene(), naphthalene(), coronene(), cyclohexane(), methane()) }

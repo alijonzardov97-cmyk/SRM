@@ -1,5 +1,8 @@
 package com.srm.app.update
 
+
+import com.srm.app.S
+import com.srm.app.R
 import android.content.Context
 import com.srm.app.ble.BleClient
 import com.srm.app.ble.LinkState
@@ -55,17 +58,17 @@ class FirmwareUpdater(private val ctx: Context, private val ble: BleClient) {
             val info = withContext(Dispatchers.IO) { fetchLatest() }
             val installed = ble.state.value.fwVersion
             when {
-                info == null -> FwState.Failed("Релизов прошивки на GitHub пока нет")
+                info == null -> FwState.Failed(S(R.string.s435))
                 info.version > installed -> FwState.Available(info)
                 else -> FwState.UpToDate
             }
         } catch (e: Exception) {
-            FwState.Failed("Нет связи с GitHub: ${e.message ?: "ошибка сети"}")
+            FwState.Failed(S(R.string.s437, e.message ?: S(R.string.s436)))
         }
     }
 
     private fun fetchLatest(): FwInfo? {
-        val c = URL("https://api.github.com/repos/$GITHUB_REPO/releases?per_page=30").openConnection() as HttpURLConnection
+        val c = URL("https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=30").openConnection() as HttpURLConnection
         c.connectTimeout = 8000
         c.readTimeout = 8000
         c.setRequestProperty("Accept", "application/vnd.github+json")
@@ -96,7 +99,7 @@ class FirmwareUpdater(private val ctx: Context, private val ble: BleClient) {
     suspend fun install(info: FwInfo) {
         if (isBusy) return
         try {
-            if (ble.link.value != LinkState.READY || !ble.otaSupported) fail("Прошивка платы не поддерживает обновление по воздуху: один раз прошейте по USB")
+            if (ble.link.value != LinkState.READY || !ble.otaSupported) fail(S(R.string.s438))
             val file = File(ctx.cacheDir, "firmware.bin")
             _state.value = FwState.Downloading(0)
             withContext(Dispatchers.IO) { download(info, file) }
@@ -106,14 +109,14 @@ class FirmwareUpdater(private val ctx: Context, private val ble: BleClient) {
             _state.value = FwState.Done
         } catch (e: CancellationException) {
             runCatching { ble.otaWrite(false, byteArrayOf(4)) }
-            _state.value = FwState.Failed("Остановлено")
+            _state.value = FwState.Failed(S(R.string.s001))
             throw e
         } catch (e: FwFail) {
             runCatching { ble.otaWrite(false, byteArrayOf(4)) }
-            _state.value = FwState.Failed(e.message ?: "Ошибка обновления")
+            _state.value = FwState.Failed(e.message ?: S(R.string.s439))
         } catch (e: Exception) {
             runCatching { ble.otaWrite(false, byteArrayOf(4)) }
-            _state.value = FwState.Failed("Ошибка: ${e.message ?: e.javaClass.simpleName}")
+            _state.value = FwState.Failed(S(R.string.s440, e.message ?: e.javaClass.simpleName))
         } finally {
             ble.otaBusy = false
             ble.setFastLink(false)
@@ -129,7 +132,7 @@ class FirmwareUpdater(private val ctx: Context, private val ble: BleClient) {
         c.connectTimeout = 15000
         c.readTimeout = 15000
         try {
-            if (c.responseCode != 200) fail("Не удалось скачать прошивку: HTTP ${c.responseCode}")
+            if (c.responseCode != 200) fail(S(R.string.s441, c.responseCode))
             val total = c.contentLengthLong.takeIf { it > 0 } ?: info.size
             out.outputStream().use { o ->
                 c.inputStream.use { i ->
@@ -144,7 +147,7 @@ class FirmwareUpdater(private val ctx: Context, private val ble: BleClient) {
                     }
                 }
             }
-            if (out.length() < 100_000) fail("Скачанный файл слишком мал")
+            if (out.length() < 100_000) fail(S(R.string.s442))
         } finally {
             c.disconnect()
         }
@@ -166,13 +169,13 @@ class FirmwareUpdater(private val ctx: Context, private val ble: BleClient) {
             // 1. начало: размер и CRC32
             val begin = ByteBuffer.allocate(9).order(ByteOrder.LITTLE_ENDIAN)
                 .put(1).putInt(size).putInt(crc.toInt()).array()
-            if (!ble.otaWrite(false, begin)) fail("Плата не приняла команду начала")
-            val beginReply = waitFor(events, 0x81, 20_000) ?: fail("Плата не ответила на начало обновления")
+            if (!ble.otaWrite(false, begin)) fail(S(R.string.s443))
+            val beginReply = waitFor(events, 0x81, 20_000) ?: fail(S(R.string.s444))
             when (u32(beginReply, 1).toInt()) {
                 0 -> {}
-                1 -> fail("Прибор занят: остановите партию и выключите узлы")
-                2 -> fail("Прошивка не помещается или плата не смогла подготовить место")
-                else -> fail("Плата отклонила обновление")
+                1 -> fail(S(R.string.s445))
+                2 -> fail(S(R.string.s446))
+                else -> fail(S(R.string.s447))
             }
 
             // 2. данные с окном: не больше WINDOW байт без подтверждения
@@ -189,7 +192,7 @@ class FirmwareUpdater(private val ctx: Context, private val ble: BleClient) {
                     when (e[0].toInt() and 0xFF) {
                         0x90 -> { val a = u32(e, 1).toInt(); if (a > acked) { acked = a; lastProgress = System.currentTimeMillis() } }
                         0x91 -> { offset = u32(e, 1).toInt(); acked = minOf(acked, offset) }   // плата потеряла пакет: перематываем
-                        0x83 -> fail("Ошибка записи во флэш платы")
+                        0x83 -> fail(S(R.string.s448))
                     }
                 }
                 _state.value = FwState.Uploading((acked.toLong() * 100 / size).toInt())
@@ -198,7 +201,7 @@ class FirmwareUpdater(private val ctx: Context, private val ble: BleClient) {
                     val pkt = ByteArray(4 + n)
                     ByteBuffer.wrap(pkt).order(ByteOrder.LITTLE_ENDIAN).putInt(offset)
                     System.arraycopy(data, offset, pkt, 4, n)
-                    if (!ble.otaWrite(true, pkt)) fail("Связь потеряна во время обновления")
+                    if (!ble.otaWrite(true, pkt)) fail(S(R.string.s449))
                     offset += n
                 } else {
                     delay(5)
@@ -206,7 +209,7 @@ class FirmwareUpdater(private val ctx: Context, private val ble: BleClient) {
                 if (System.currentTimeMillis() - lastProgress > 4000) {
                     // подтверждений нет: повторяем с последнего подтверждённого места
                     stall++
-                    if (stall > 3) fail("Плата перестала отвечать")
+                    if (stall > 3) fail(S(R.string.s450))
                     offset = acked
                     lastProgress = System.currentTimeMillis()
                 }
@@ -214,14 +217,14 @@ class FirmwareUpdater(private val ctx: Context, private val ble: BleClient) {
 
             // 3. завершение: плата проверяет CRC32 и переключает слот, затем перезагружается
             _state.value = FwState.Finishing
-            if (!ble.otaWrite(false, byteArrayOf(2))) fail("Плата не приняла команду завершения")
-            val end = waitFor(events, 0x82, 30_000) ?: fail("Плата не подтвердила завершение")
+            if (!ble.otaWrite(false, byteArrayOf(2))) fail(S(R.string.s451))
+            val end = waitFor(events, 0x82, 30_000) ?: fail(S(R.string.s452))
             when (u32(end, 1).toInt()) {
                 0 -> {}
-                4 -> fail("Плата получила не весь файл")
-                5 -> fail("Контрольная сумма не сошлась: файл повреждён при передаче")
-                7 -> fail("Плата отклонила образ прошивки")
-                else -> fail("Ошибка завершения обновления")
+                4 -> fail(S(R.string.s453))
+                5 -> fail(S(R.string.s454))
+                7 -> fail(S(R.string.s455))
+                else -> fail(S(R.string.s456))
             }
         } finally {
             collector.cancel()

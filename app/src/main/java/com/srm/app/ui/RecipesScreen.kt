@@ -1,5 +1,8 @@
 package com.srm.app.ui
 
+
+import com.srm.app.S
+import com.srm.app.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -52,7 +55,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import com.srm.app.AppViewModel
 import com.srm.app.data.Recipe
 
-private enum class Filter(val label: String) { ALL("Все"), FAV("Избранные"), RECENT("Недавние") }
+private enum class Filter(val label: String) { ALL(S(R.string.s338)), FAV(S(R.string.s339)), RECENT(S(R.string.s340)) }
 
 @Composable
 fun RecipesScreen(vm: AppViewModel) {
@@ -72,10 +75,10 @@ fun RecipesScreen(vm: AppViewModel) {
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenTitle("Рецепты")
+        ScreenTitle(S(R.string.s182))
         OutlinedTextField(
             value = query, onValueChange = { query = it }, singleLine = true,
-            placeholder = { Text("Поиск рецепта", color = SrmColors.Muted) },
+            placeholder = { Text(S(R.string.s341), color = SrmColors.Muted) },
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -104,7 +107,7 @@ fun RecipesScreen(vm: AppViewModel) {
                     verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null, tint = SrmColors.Muted)
-                    Text("Новый рецепт", color = SrmColors.Muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(S(R.string.s342), color = SrmColors.Muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -116,10 +119,10 @@ fun RecipesScreen(vm: AppViewModel) {
     deleting?.let { r ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Удалить рецепт?") },
-            text = { Text("«${r.name}» будет удалён без возможности восстановления.") },
-            confirmButton = { TextButton(onClick = { vm.deleteRecipe(r.id); deleting = null }) { Text("Удалить", color = SrmColors.Danger) } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Отмена") } },
+            title = { Text(S(R.string.s343)) },
+            text = { Text(S(R.string.s344, r.name)) },
+            confirmButton = { TextButton(onClick = { vm.deleteRecipe(r.id); deleting = null }) { Text(S(R.string.s345), color = SrmColors.Danger) } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(S(R.string.s148)) } },
         )
     }
 }
@@ -137,15 +140,15 @@ private fun RecipeTile(r: Recipe, canDelete: Boolean, onOpen: () -> Unit, onFav:
                 letterSpacing = 0.3.sp, modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 7.dp))
             Box(Modifier.align(Alignment.TopStart)) {
                 IconButton(onClick = { menu = true }) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = "Действия", tint = Color.White.copy(alpha = 0.85f))
+                    Icon(Icons.Filled.MoreVert, contentDescription = S(R.string.s346), tint = Color.White.copy(alpha = 0.85f))
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("Изменить") }, onClick = { menu = false; onEdit() })
-                    if (canDelete) DropdownMenuItem(text = { Text("Удалить", color = SrmColors.Danger) }, onClick = { menu = false; onDelete() })
+                    DropdownMenuItem(text = { Text(S(R.string.s347)) }, onClick = { menu = false; onEdit() })
+                    if (canDelete) DropdownMenuItem(text = { Text(S(R.string.s345), color = SrmColors.Danger) }, onClick = { menu = false; onDelete() })
                 }
             }
             IconButton(onClick = onFav, modifier = Modifier.align(Alignment.TopEnd)) {
-                Icon(if (r.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, contentDescription = "Избранное", tint = Color.White.copy(alpha = 0.85f))
+                Icon(if (r.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, contentDescription = S(R.string.s348), tint = Color.White.copy(alpha = 0.85f))
             }
         }
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -153,7 +156,7 @@ private fun RecipeTile(r: Recipe, canDelete: Boolean, onOpen: () -> Unit, onFav:
             Row(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(SrmColors.Text.copy(alpha = 0.12f))) {
                 comps.filter { it.second > 0f }.forEach { (c, v) -> Box(Modifier.weight(v).fillMaxHeight().background(c)) }
             }
-            Text("100 г · ${r.componentCount} комп.", color = SrmColors.Muted, fontSize = 12.sp)
+            Text(S(R.string.s349, r.componentCount), color = SrmColors.Muted, fontSize = 12.sp)
         }
     }
 }
@@ -175,35 +178,35 @@ private fun RecipeDialog(initial: Recipe?, onDismiss: () -> Unit, onCreate: (Str
         listOf(a, b, c).all { num(it) >= 0f }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Новый рецепт" else "Изменить рецепт") },
+        title = { Text(if (initial == null) S(R.string.s342) else S(R.string.s350)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("Название") }, singleLine = true)
+                OutlinedTextField(name, { name = it }, label = { Text(S(R.string.s351)) }, singleLine = true)
                 MoleculePicker(mol) { mol = it }
                 val kb = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                OutlinedTextField(a, { a = it }, label = { Text("Компонент A, г") }, singleLine = true, keyboardOptions = kb)
-                OutlinedTextField(b, { b = it }, label = { Text("Компонент B, г") }, singleLine = true, keyboardOptions = kb)
-                OutlinedTextField(c, { c = it }, label = { Text("Компонент C, г") }, singleLine = true, keyboardOptions = kb)
+                OutlinedTextField(a, { a = it }, label = { Text(S(R.string.s352)) }, singleLine = true, keyboardOptions = kb)
+                OutlinedTextField(b, { b = it }, label = { Text(S(R.string.s353)) }, singleLine = true, keyboardOptions = kb)
+                OutlinedTextField(c, { c = it }, label = { Text(S(R.string.s354)) }, singleLine = true, keyboardOptions = kb)
                 OutlinedTextField(
-                    base, { base = it }, label = { Text("Основа (порошок), г") }, singleLine = true, keyboardOptions = kb,
+                    base, { base = it }, label = { Text(S(R.string.s355)) }, singleLine = true, keyboardOptions = kb,
                     placeholder = { Text(fmt1((100f - liquids).coerceAtLeast(0f)), color = SrmColors.Muted) },
-                    supportingText = { Text("Пусто: основа добирается до 100 г", fontSize = 11.sp) },
+                    supportingText = { Text(S(R.string.s356), fontSize = 11.sp) },
                 )
                 Text(
-                    "Итого ${fmtG(total)} из 100 г" + if (valid || name.isBlank()) "" else ", нужно ровно 100",
+                    S(R.string.s357, fmtG(total)) + if (valid || name.isBlank()) "" else S(R.string.s358),
                     color = if (kotlin.math.abs(total - 100f) < 0.05f) SrmColors.Ok else SrmColors.Danger, fontSize = 13.sp,
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onCreate(name.trim(), num(a), num(b), num(c), mol) }, enabled = valid) { Text(if (initial == null) "Создать" else "Сохранить") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+        confirmButton = { TextButton(onClick = { onCreate(name.trim(), num(a), num(b), num(c), mol) }, enabled = valid) { Text(if (initial == null) S(R.string.s359) else S(R.string.s360)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(S(R.string.s148)) } },
     )
 }
 
 /** Выбор картинки молекулы для рецепта: ряд миниатюр, выбранная с рамкой. */
 @Composable
 private fun MoleculePicker(selected: Int, onSelect: (Int) -> Unit) {
-    Text("Молекула: ${moleculeName(selected)}", color = SrmColors.Muted, fontSize = 12.sp)
+    Text(S(R.string.s361, moleculeName(selected)), color = SrmColors.Muted, fontSize = 12.sp)
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (i in 0 until MOLECULE_COUNT) {
             val shape = RoundedCornerShape(14.dp)

@@ -102,12 +102,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val stage = cur.stages.firstOrNull { it.status == StageStatus.ACTIVE }?.title
                 val where = listOfNotNull(cur.recipeName.ifBlank { null }, stage).joinToString(" · ")
                 if (prev.error == null && cur.error != null) {
-                    if (cur.error == "Остановлено") eventLog.add(LogKind.INFO, "Партия остановлена", where)
+                    if (cur.error == S(R.string.s001)) eventLog.add(LogKind.INFO, S(R.string.s002), where)
                     else eventLog.add(LogKind.ERROR, cur.error, where)
                 }
                 if (!prev.finished && cur.finished) {
                     val min = if (startedAt > 0) ((System.currentTimeMillis() - startedAt) / 60000L).toInt() else 0
-                    eventLog.add(LogKind.INFO, "Партия завершена", listOfNotNull(cur.recipeName.ifBlank { null }, if (min > 0) "$min мин" else null).joinToString(" · "))
+                    eventLog.add(LogKind.INFO, S(R.string.s003), listOfNotNull(cur.recipeName.ifBlank { null }, if (min > 0) S(R.string.s004, min) else null).joinToString(" · "))
                 }
                 prev = cur
             }
@@ -120,7 +120,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (l == LinkState.READY) {
                     if (lostAt > 0L) {
                         val sec = ((System.currentTimeMillis() - lostAt) / 1000L).toInt()
-                        eventLog.add(LogKind.LINK, "Связь восстановлена", "обрыв $sec с")
+                        eventLog.add(LogKind.LINK, S(R.string.s005), S(R.string.s006, sec))
                     }
                     wasReady = true
                     lostAt = 0L
@@ -129,7 +129,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     lostAt = System.currentTimeMillis()
                     val b = runner.ui.value
                     val stage = b.stages.firstOrNull { it.status == StageStatus.ACTIVE }?.title
-                    eventLog.add(LogKind.LINK, "Связь с прибором потеряна", if (b.active) listOfNotNull(b.recipeName.ifBlank { null }, stage).joinToString(" · ") else "")
+                    eventLog.add(LogKind.LINK, S(R.string.s007), if (b.active) listOfNotNull(b.recipeName.ifBlank { null }, stage).joinToString(" · ") else "")
                 }
             }
         }
@@ -138,9 +138,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             var prev = Triple(false, false, false)
             ble.state.map { Triple(it.error, it.mixerFault, it.liftFault) }.distinctUntilChanged().collect { cur ->
                 if (!runner.ui.value.active) {
-                    if (cur.second && !prev.second) eventLog.add(LogKind.ERROR, "Мешалка не вращается: заклинило или нет сигнала оборотов")
-                    if (cur.third && !prev.third) eventLog.add(LogKind.ERROR, "Подъёмник не дошёл до концевика")
-                    if (cur.first && !prev.first && !cur.second && !cur.third) eventLog.add(LogKind.ERROR, "Плата сообщает об ошибке")
+                    if (cur.second && !prev.second) eventLog.add(LogKind.ERROR, S(R.string.s008))
+                    if (cur.third && !prev.third) eventLog.add(LogKind.ERROR, S(R.string.s009))
+                    if (cur.first && !prev.first && !cur.second && !cur.third) eventLog.add(LogKind.ERROR, S(R.string.s010))
                 }
                 prev = cur
             }
@@ -150,9 +150,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Что сейчас занимает прибор (null = свободен). Нужно, чтобы сервисные действия и партия не мешали друг другу. */
     val busy: StateFlow<String?> = kotlinx.coroutines.flow.combine(runner.ui, service.ui, calibrator.ui) { b, sv, c ->
         when {
-            b.active -> "Идёт партия"
-            sv.active -> "Идёт обслуживание"
-            c.node != null -> "Идёт калибровка"
+            b.active -> S(R.string.s011)
+            sv.active -> S(R.string.s012)
+            c.node != null -> S(R.string.s013)
             else -> null
         }
     }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, null)
@@ -281,37 +281,37 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun fgCalStart() {
         if (runner.isActive || service.isActive || _alarm.value || ble.link.value != com.srm.app.ble.LinkState.READY || ble.demo.value) return
         if (!ble.state.value.opt2Bottom) {
-            _fgCal.value = "Мешалка вращается только внизу: опустите её до нижнего концевика (кнопка «вниз» на приборе)"
+            _fgCal.value = S(R.string.s014)
             return
         }
         viewModelScope.launch {
             val speed = 30
             val s0 = ble.state.value.fgPulses
-            _fgCal.value = "Мешалка вращается 10 с, считайте обороты выходного вала…"
+            _fgCal.value = S(R.string.s015)
             machine.run(Node.MIXER, speed)
             kotlinx.coroutines.delay(10000)
             machine.stop(Node.MIXER)
             kotlinx.coroutines.delay(1500)   // дать провернуться по инерции
             val s1 = ble.state.value.fgPulses
             calPulses = (s1 - s0) and 0xFFFF
-            _fgCal.value = "Насчитано импульсов: $calPulses. Введите, сколько оборотов сделал выходной вал, и нажмите «Применить»"
+            _fgCal.value = S(R.string.s016, calPulses)
         }
     }
 
     fun fgCalApply(revs: Float) {
-        if (calPulses <= 0 || revs <= 0f) { _fgCal.value = "Сначала выполните «Старт 10 с»"; return }
+        if (calPulses <= 0 || revs <= 0f) { _fgCal.value = S(R.string.s017); return }
         val ppr = calPulses / revs
         val v = Math.round(ppr * 10f)
-        if (v !in 10..32000) { _fgCal.value = "Получилось странное значение (${"%.1f".format(ppr)}). Проверьте число оборотов"; return }
+        if (v !in 10..32000) { _fgCal.value = S(R.string.s018, "%.1f".format(ppr)); return }
         ble.send(com.srm.app.ble.SrmProtocol.command(com.srm.app.ble.SrmProtocol.CMD_FG_CAL, 0, v))
         mark("fg")
-        _fgCal.value = "Сохранено: ${"%.1f".format(v / 10f)} импульсов на оборот. Нулевое положение сброшено: задайте его кнопками на приборе"
+        _fgCal.value = S(R.string.s019, "%.1f".format(v / 10f))
         calPulses = 0
     }
 
     fun parkTest() {
         if (runner.isActive || service.isActive || _alarm.value || ble.link.value != com.srm.app.ble.LinkState.READY || !ble.state.value.zeroValid) return
-        if (!ble.state.value.opt2Bottom) { _fgCal.value = "Парковка проверяется только внизу: опустите мешалку до нижнего концевика"; return }
+        if (!ble.state.value.opt2Bottom) { _fgCal.value = S(R.string.s020); return }
         ble.send(com.srm.app.ble.SrmProtocol.command(com.srm.app.ble.SrmProtocol.CMD_MIX_PARK, settings.value.parkSpeed, 0))
     }
 

@@ -1,5 +1,8 @@
 package com.srm.app.update
 
+
+import com.srm.app.S
+import com.srm.app.R
 import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
@@ -53,12 +56,12 @@ class Updater(private val ctx: Context) {
             val info = withContext(Dispatchers.IO) { fetchLatest() }
             if (info != null && info.versionCode > currentCode) UpdateState.Available(info) else UpdateState.UpToDate
         } catch (e: Exception) {
-            UpdateState.Failed("Нет связи с GitHub: ${e.message ?: "ошибка сети"}")
+            UpdateState.Failed(S(R.string.s437, e.message ?: S(R.string.s436)))
         }
     }
 
     private fun fetchLatest(): UpdateInfo? {
-        val c = URL("https://api.github.com/repos/$GITHUB_REPO/releases/latest").openConnection() as HttpURLConnection
+        val c = URL("https://api.github.com/repos/${GITHUB_REPO}/releases/latest").openConnection() as HttpURLConnection
         c.connectTimeout = 8000
         c.readTimeout = 8000
         c.setRequestProperty("Accept", "application/vnd.github+json")
@@ -91,7 +94,7 @@ class Updater(private val ctx: Context) {
             return
         }
         val dir = ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: run {
-            _state.value = UpdateState.Failed("Нет места для загрузки"); return
+            _state.value = UpdateState.Failed(S(R.string.s457)); return
         }
         val file = File(dir, "SRM-update.apk").also { it.delete() }
         val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
@@ -106,13 +109,13 @@ class Updater(private val ctx: Context) {
             delay(500)
             val q = dm.query(DownloadManager.Query().setFilterById(id))
             q.use {
-                if (!it.moveToFirst()) { _state.value = UpdateState.Failed("Загрузка отменена"); return }
+                if (!it.moveToFirst()) { _state.value = UpdateState.Failed(S(R.string.s458)); return }
                 val status = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
                 val total = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
                 val got = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
                 when (status) {
                     DownloadManager.STATUS_SUCCESSFUL -> { install(file); _state.value = UpdateState.Idle; return }
-                    DownloadManager.STATUS_FAILED -> { _state.value = UpdateState.Failed("Не удалось скачать APK"); return }
+                    DownloadManager.STATUS_FAILED -> { _state.value = UpdateState.Failed(S(R.string.s459)); return }
                     else -> _state.value = UpdateState.Downloading(if (total > 0) (got * 100 / total).toInt() else 0)
                 }
             }

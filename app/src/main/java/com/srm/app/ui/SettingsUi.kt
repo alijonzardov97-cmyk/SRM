@@ -78,7 +78,7 @@ fun ParamRow(title: String, sub: String, value: String, onMinus: () -> Unit, onP
 }
 
 @Composable
-fun IntParam(title: String, sub: String, value: Int, step: Int, range: IntRange, fmt: (Int) -> String = { "$it" }, onChange: (Int) -> Unit) {
+fun IntParam(title: String, sub: String, value: Int, step: Int, range: IntRange, fmt: (Int) -> String = { "${it}" }, onChange: (Int) -> Unit) {
     ParamRow(title, sub, fmt(value), { onChange((value - step).coerceIn(range)) }, { onChange((value + step).coerceIn(range)) })
 }
 

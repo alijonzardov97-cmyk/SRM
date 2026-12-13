@@ -52,6 +52,10 @@ import com.srm.app.ui.SrmTheme
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(Loc.wrap(newBase, global = false))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 33) {
@@ -74,10 +78,10 @@ class MainActivity : ComponentActivity() {
                 (up as? UpdateState.Available)?.takeIf { !dismissed && !batch.active }?.let { a ->
                     AlertDialog(
                         onDismissRequest = { dismissed = true },
-                        title = { Text("Доступно обновление") },
-                        text = { Text("Версия ${a.info.versionName}" + if (a.info.notes.isNotBlank()) "\n\n${a.info.notes}" else "") },
-                        confirmButton = { TextButton(onClick = { dismissed = true; vm.installUpdate(a.info) }) { Text("Обновить") } },
-                        dismissButton = { TextButton(onClick = { dismissed = true }) { Text("Позже") } },
+                        title = { Text(S(R.string.s023)) },
+                        text = { Text(S(R.string.s024, a.info.versionName) + if (a.info.notes.isNotBlank()) "\n\n${a.info.notes}" else "") },
+                        confirmButton = { TextButton(onClick = { dismissed = true; vm.installUpdate(a.info) }) { Text(S(R.string.s025)) } },
+                        dismissButton = { TextButton(onClick = { dismissed = true }) { Text(S(R.string.s026)) } },
                     )
                 }
 
@@ -91,13 +95,13 @@ class MainActivity : ComponentActivity() {
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text("АВАРИЯ", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                                Text(batch.error ?: "Партия прервана", color = Color.White, fontSize = 13.sp)
+                                Text(S(R.string.s027), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                                Text(batch.error ?: S(R.string.s028), color = Color.White, fontSize = 13.sp)
                             }
                             Button(
                                 onClick = { vm.resetAlarm() },
                                 colors = ButtonDefaults.buttonColors(Color.White, SrmColors.Danger),
-                            ) { Text("Сбросить тревогу", fontWeight = FontWeight.Bold) }
+                            ) { Text(S(R.string.s029), fontWeight = FontWeight.Bold) }
                         }
                     }
                     Column(Modifier.weight(1f)) {
