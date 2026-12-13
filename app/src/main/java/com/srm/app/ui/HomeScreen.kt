@@ -174,7 +174,7 @@ private fun Vial(modifier: Modifier, name: String, letter: String, color: Color,
             Box(Modifier.fillMaxWidth().fillMaxHeight(frac).clip(RoundedCornerShape(9.dp)).background(color))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(name, color = SrmColors.Muted, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 1, softWrap = false,
+            Text(name, color = SrmColors.Muted, fontSize = 11.sp, lineHeight = 15.sp, maxLines = 1, softWrap = false,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Text(letter.ifEmpty { " " }, color = color, fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold)
         }
