@@ -53,7 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.srm.app.AppViewModel
 import com.srm.app.R
 import com.srm.app.ble.Node
-import com.srm.app.machine.R as Res
+import com.srm.app.machine.TR as Res
 import com.srm.app.machine.T
 import com.srm.app.ui.ScreenTitle
 import com.srm.app.ui.SrmColors
@@ -112,7 +112,7 @@ fun TestScreen(vm: AppViewModel) {
         if (st.opt1Top) lastPos = true else if (st.opt2Bottom) lastPos = false
         val up = when { lift == null -> lastPos; lift > 0 -> true; else -> false }
 
-        if (locked) Text(S(R.string.s106, busyReason), color = SrmColors.Danger, fontSize = 13.sp)
+        if (locked) Text(S(R.string.s106, busyReason ?: ""), color = SrmColors.Danger, fontSize = 13.sp)
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Skeleton(
                 sel = current, mixerUp = up, spin = spin,

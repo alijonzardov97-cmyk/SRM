@@ -79,7 +79,7 @@ fun CalibScreen(vm: AppViewModel) {
         if (uri != null) backupMsg = try {
             ctx.contentResolver.openOutputStream(uri)?.use { it.write(vm.exportBackup().toByteArray(Charsets.UTF_8)) }
             S(R.string.s125)
-        } catch (e: Exception) { S(R.string.s126, e.message) }
+        } catch (e: Exception) { S(R.string.s126, e.message ?: "") }
     }
     val loader = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) backupMsg = try {
@@ -89,7 +89,7 @@ fun CalibScreen(vm: AppViewModel) {
                 -1 -> S(R.string.s128)
                 else -> S(R.string.s129, n)
             }
-        } catch (e: Exception) { S(R.string.s130, e.message) }
+        } catch (e: Exception) { S(R.string.s130, e.message ?: "") }
     }
 
     var extraOpen by remember { mutableStateOf(false) }

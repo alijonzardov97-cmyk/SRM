@@ -23,14 +23,14 @@ enum class T(val short: String, val title: String) {
     VAC(S(R.string.s075), S(R.string.s076)), SCALE(S(R.string.s077), S(R.string.s077)), VIB(S(R.string.s078), S(R.string.s079)), LED("LED", S(R.string.s080)),
 }
 
-enum class R { OK, RUN, FAIL }
+enum class TR { OK, RUN, FAIL }
 
 /** Экран «Проверка узлов»: короткий тест узла или всех подряд. Каждый тест останавливает свой узел при любом исходе. */
 class NodeTester(private val scope: CoroutineScope, private val machine: Machine) {
     private val ble = machine.ble
 
-    private val _results = MutableStateFlow<Map<T, R>>(emptyMap())
-    val results: StateFlow<Map<T, R>> = _results.asStateFlow()
+    private val _results = MutableStateFlow<Map<T, TR>>(emptyMap())
+    val results: StateFlow<Map<T, TR>> = _results.asStateFlow()
 
     private val _msg = MutableStateFlow(S(R.string.s081))
     val msg: StateFlow<String> = _msg.asStateFlow()
@@ -69,7 +69,7 @@ class NodeTester(private val scope: CoroutineScope, private val machine: Machine
         machine.stopAll()
         _current.value = null
         _spin.value = false
-        _results.update { m -> m.filterValues { it != R.RUN } }
+        _results.update { m -> m.filterValues { it != TR.RUN } }
     }
 
     private suspend fun guarded(block: suspend () -> Unit) {
@@ -84,16 +84,16 @@ class NodeTester(private val scope: CoroutineScope, private val machine: Machine
         }
     }
 
-    private fun mark(t: T, r: R) = _results.update { it + (t to r) }
+    private fun mark(t: T, r: TR) = _results.update { it + (t to r) }
 
     private suspend fun runOne(t: T): Boolean {
         if (ble.link.value != LinkState.READY) {
             _msg.value = S(R.string.s084)
-            mark(t, R.FAIL)
+            mark(t, TR.FAIL)
             return false
         }
         _current.value = t
-        mark(t, R.RUN)
+        mark(t, TR.RUN)
         _msg.value = t.title + "…"
         val ok = when (t) {
             T.PA -> timed(Node.PUMP_A, 60, 1800)
@@ -109,7 +109,7 @@ class NodeTester(private val scope: CoroutineScope, private val machine: Machine
             T.MIX -> mixer()
         }
         _current.value = null
-        mark(t, if (ok) R.OK else R.FAIL)
+        mark(t, if (ok) TR.OK else TR.FAIL)
         if (!(t == T.LIFT && !ok)) _msg.value = t.title + if (ok) S(R.string.s085) else S(R.string.s086)
         return ok
     }
