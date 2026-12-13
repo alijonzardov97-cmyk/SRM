@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Settings as SettingsIcon
 import androidx.compose.material.icons.filled.Refresh
@@ -60,11 +61,14 @@ fun MenuScreen(vm: AppViewModel) {
     val st by vm.ble.state.collectAsState()
     val link by vm.ble.link.collectAsState()
     val s by vm.settings.collectAsState()
+    val log by vm.eventLog.items.collectAsState()
     val missing = calibMissing(calib, marks)
     val items = listOf(
         MenuItem(Screen.Calib, "Калибровка", Icons.Filled.Build,
             if (missing.isEmpty()) "Всё выполнено" else "Не выполнено: " + missing.joinToString(", "), warn = missing.isNotEmpty()),
         MenuItem(Screen.Test, "Проверка узлов", Icons.Filled.Refresh, "Насосы, шнек, мешалка, клапан, датчики"),
+        MenuItem(Screen.Journal, "Журнал событий", Icons.Filled.Warning,
+            if (log.isEmpty()) "Записей нет" else "Ошибок: ${log.count { it.kind == com.srm.app.data.LogKind.ERROR }} · всего ${log.size}"),
         MenuItem(Screen.Firmware, "Прошивка", Icons.Filled.SettingsIcon,
             if (link != LinkState.READY) "Нет связи с прибором" else if (st.fwVersion > 0) "Версия платы ${st.fwVersion}" else "Версия платы неизвестна"),
         MenuItem(Screen.Process, "Параметры процесса", Icons.Filled.Edit,
@@ -220,11 +224,20 @@ fun AboutScreen(vm: AppViewModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ScreenTitle("О приложении", onBack = { vm.back() })
         GlassCard {
-            Text("О разработчике", color = SrmColors.Muted, fontSize = 13.sp)
-            Text("Zardov A.N", color = SrmColors.Text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-            Text("SRM · смеситель керамических красок", color = SrmColors.Muted, fontSize = 13.sp)
-            Text("Версия приложения ${vm.updater.currentName} (сборка ${vm.updater.currentCode})", color = SrmColors.Text, fontSize = 13.sp)
-            Text("Протокол платы: 1" + (if (st.supplyV > 0f) " · питание ${fmt1(st.supplyV)} В" else "") + (if (st.mixerRpm > 0) " · мешалка ${st.mixerRpm} об/мин" else ""), color = SrmColors.Text, fontSize = 13.sp)
+            Column(Modifier.padding(vertical = 4.dp)) {
+                Text("SRM", color = SrmColors.Text, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                Text("смеситель керамических красок", color = SrmColors.Muted, fontSize = 14.sp)
+            }
+            RowDivider()
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Версия", color = SrmColors.Muted, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                Text(vm.updater.currentName, color = SrmColors.Text, fontSize = 16.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, letterSpacing = 1.sp)
+            }
+            RowDivider()
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Разработчик", color = SrmColors.Muted, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                Text("Zardov A.N", color = SrmColors.Text, fontSize = 16.sp)
+            }
         }
 
         GlassCard {
