@@ -164,7 +164,7 @@
     <string name="s162">Winkel %1$s° · %2$s · %3$s Impulse/U · %4$s</string>
     <string name="s163">Der Nullpunkt wird am Gerät gesetzt: Taste „unten“, Rührer einsetzen, Taste „oben“.</string>
     <string name="s164">Start 10 s</string>
-    <string name="s165">Umdrehungen</string>
+    <string name="s165">Umdr.</string>
     <string name="s166">Übernehmen</string>
     <string name="s167">Rührer-Parken</string>
     <string name="s168">Unten prüfen, Nullpunkt nötig</string>
@@ -369,7 +369,7 @@
     <string name="s367">Schläuche in einen Behälter mit Spülflüssigkeit (Wasser, Lösungsmittel) stellen und ein leeres Gefäß unter den Ausgang stellen.</string>
     <string name="s368">Pumpe %1$s</string>
     <string name="s369">Ansaugen</string>
-    <string name="s370">Rückwärts (Entleeren)</string>
+    <string name="s370">Entleeren</string>
     <string name="s371">Zeit, s</string>
     <string name="s372">Spülen</string>
     <string name="s373">"Pumpen entleeren "</string>
