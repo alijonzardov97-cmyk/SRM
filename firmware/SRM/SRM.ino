@@ -111,6 +111,9 @@ static uint32_t hxLastOk = 0;
 static portMUX_TYPE hxMux = portMUX_INITIALIZER_UNLOCKED;
 static float weightG = 0.0f;
 static bool hxEverOk = false;
+static int32_t hxWinMin = 0, hxWinMax = 0;   // окно 1 с для оценки шума (отладка)
+static uint32_t hxWinStart = 0;
+static uint32_t hxP2P = 0;                   // размах сырого значения за последнюю секунду, счёты
 
 static bool hxReady() { return digitalRead(PIN_HX_DT) == LOW; }
 
@@ -140,6 +143,13 @@ static void hxPoll() {
         hxRaw = r;
         hxLastOk = millis();
         hxEverOk = true;
+        if (millis() - hxWinStart >= 1000) {
+            hxP2P = (uint32_t)(hxWinMax - hxWinMin);
+            hxWinStart = millis(); hxWinMin = hxWinMax = r;
+        } else {
+            if (r < hxWinMin) hxWinMin = r;
+            if (r > hxWinMax) hxWinMax = r;
+        }
         float g = (r - hxTare) / hxCounts;
         weightG = hxEverOk ? (weightG * 0.5f + g * 0.5f) : g;
     }
@@ -422,7 +432,7 @@ static void handle(const Packet& p) {
 
 static void sendState() {
     if (!connected || !stateChar) return;
-    uint8_t b[21] = {0};
+    uint8_t b[26] = {0};
     b[0] = 1;
     b[1] = (optTop() ? 1 : 0) | (optBottom() ? 2 : 0) | (valveOpen ? 4 : 0) | (error ? 8 : 0) | (turnJob ? 16 : 0) | (turnDone ? 32 : 0) | (mixerFault ? 64 : 0) | (liftFault ? 128 : 0);
     int16_t vac = (int16_t)lroundf(vacuumKpa * 10.0f);
@@ -438,6 +448,11 @@ static void sendState() {
     b[18] = (zeroValid ? 1 : 0) | (parkJob ? 2 : 0) | (parkDone ? 4 : 0);
     uint16_t pprX10 = (uint16_t)lroundf(fgPpr * 10.0f);
     b[19] = pprX10 & 0xFF; b[20] = (pprX10 >> 8) & 0xFF;               // импульсов на оборот ×10
+    int32_t rawNow = hxRaw;
+    b[21] = rawNow & 0xFF; b[22] = (rawNow >> 8) & 0xFF; b[23] = (rawNow >> 16) & 0xFF;   // сырое значение HX711 (24 бита)
+    float p2pCg = (float)hxP2P / hxCounts * 100.0f;                                       // размах за 1 с, сотые грамма
+    uint16_t p2p = p2pCg > 65535.0f ? 65535 : (uint16_t)p2pCg;
+    b[24] = p2p & 0xFF; b[25] = (p2p >> 8) & 0xFF;
     stateChar->setValue(b, sizeof(b));
     stateChar->notify();
 }

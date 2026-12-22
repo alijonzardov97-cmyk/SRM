@@ -459,6 +459,9 @@
     <string name="s457">Pas d\'espace pour le téléchargement</string>
     <string name="s458">Téléchargement annulé</string>
     <string name="s459">Impossible de télécharger l\'APK</string>
+    <string name="s460">Bruit de la balance (HX711)</string>
+    <string name="s461">Valeur brute : %1$s</string>
+    <string name="s462">Crête à crête sur 1 s : %1$s g</string>
     <string name="lang_title">Langue</string>
     <string name="lang_busy">Impossible de changer la langue pendant un lot</string>
     <string name="lang_close">Fermer</string>

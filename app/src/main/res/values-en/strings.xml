@@ -459,6 +459,9 @@
     <string name="s457">No space for the download</string>
     <string name="s458">Download cancelled</string>
     <string name="s459">Could not download the APK</string>
+    <string name="s460">Scale noise (HX711)</string>
+    <string name="s461">Raw value: %1$s</string>
+    <string name="s462">Peak-to-peak over 1 s: %1$s g</string>
     <string name="lang_title">Language</string>
     <string name="lang_busy">You can\'t change the language during a batch</string>
     <string name="lang_close">Close</string>

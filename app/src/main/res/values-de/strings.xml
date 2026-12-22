@@ -459,6 +459,9 @@
     <string name="s457">Kein Platz für den Download</string>
     <string name="s458">Download abgebrochen</string>
     <string name="s459">APK konnte nicht heruntergeladen werden</string>
+    <string name="s460">Waagenrauschen (HX711)</string>
+    <string name="s461">Rohwert: %1$s</string>
+    <string name="s462">Spitze-Spitze in 1 s: %1$s g</string>
     <string name="lang_title">Sprache</string>
     <string name="lang_busy">Während einer Charge kann die Sprache nicht gewechselt werden</string>
     <string name="lang_close">Schließen</string>
