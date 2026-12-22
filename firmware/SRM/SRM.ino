@@ -137,11 +137,36 @@ static bool hxRead(int32_t& out) {
     return true;
 }
 
+// Лёгкий фильтр веса: медиана из 3 отсчётов -> адаптивное сглаживание -> зона нечувствительности 0,1 г.
+// Задержка ~0,3 с; при быстром изменении (>3 г) вес следует почти сразу.
+static int32_t hxHist[3];
+static uint8_t hxHistN = 0, hxHistI = 0;
+static float hxFilt = 0.0f;
+
+static void hxFilterReset(float g) {
+    hxHistN = 0; hxHistI = 0;
+    hxFilt = g;
+    weightG = g;
+}
+
+static int32_t hxMedian3() {
+    int32_t a[3];
+    uint8_t n = hxHistN;
+    for (uint8_t i = 0; i < n; i++) a[i] = hxHist[i];
+    for (uint8_t i = 1; i < n; i++) {            // сортировка вставками
+        int32_t v = a[i]; int j = i - 1;
+        while (j >= 0 && a[j] > v) { a[j + 1] = a[j]; j--; }
+        a[j + 1] = v;
+    }
+    return a[n / 2];
+}
+
 static void hxPoll() {
     int32_t r;
     if (hxRead(r)) {
         hxRaw = r;
         hxLastOk = millis();
+        bool first = !hxEverOk;
         hxEverOk = true;
         if (millis() - hxWinStart >= 1000) {
             hxP2P = (uint32_t)(hxWinMax - hxWinMin);
@@ -150,8 +175,15 @@ static void hxPoll() {
             if (r < hxWinMin) hxWinMin = r;
             if (r > hxWinMax) hxWinMax = r;
         }
-        float g = (r - hxTare) / hxCounts;
-        weightG = hxEverOk ? (weightG * 0.5f + g * 0.5f) : g;
+        hxHist[hxHistI] = r;
+        hxHistI = (hxHistI + 1) % 3;
+        if (hxHistN < 3) hxHistN++;
+        float g = (hxMedian3() - hxTare) / hxCounts;
+        if (first) { hxFilterReset(g); return; }
+        float err = g - hxFilt;
+        float a = (fabsf(err) > 3.0f) ? 0.7f : 0.3f;
+        hxFilt += a * err;
+        if (fabsf(hxFilt - weightG) >= 0.1f || fabsf(err) > 3.0f) weightG = hxFilt;   // зона нечувствительности
     }
 }
 
@@ -408,7 +440,7 @@ static void handle(const Packet& p) {
         case CMD_PING: break;
         case CMD_TARE: {
             int32_t r;
-            if (hxAverage(10, r)) { hxTare = r; prefs.putInt("tare", hxTare); weightG = 0; }
+            if (hxAverage(10, r)) { hxTare = r; prefs.putInt("tare", hxTare); hxFilterReset(0.0f); }
             break;
         }
         case CMD_ZERO_VAC:
@@ -422,7 +454,7 @@ static void handle(const Packet& p) {
                 if (fabsf(c) > 1.0f) {
                     hxCounts = c;
                     prefs.putFloat("cnt", hxCounts);
-                    weightG = (float)p.value;
+                    hxFilterReset((float)p.value);
                 }
             }
             break;
