@@ -459,6 +459,9 @@
     <string name="s457">Нет места для загрузки</string>
     <string name="s458">Загрузка отменена</string>
     <string name="s459">Не удалось скачать APK</string>
+    <string name="s460">Шум весов (HX711)</string>
+    <string name="s461">Сырое значение: %1$s</string>
+    <string name="s462">Размах за 1 с: %1$s г</string>
     <string name="lang_title">Язык</string>
     <string name="lang_busy">Язык нельзя менять во время партии</string>
     <string name="lang_close">Закрыть</string>

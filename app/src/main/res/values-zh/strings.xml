@@ -459,6 +459,9 @@
     <string name="s457">没有足够空间下载</string>
     <string name="s458">下载已取消</string>
     <string name="s459">无法下载 APK</string>
+    <string name="s460">称重噪声 (HX711)</string>
+    <string name="s461">原始值：%1$s</string>
+    <string name="s462">1 秒内峰峰值：%1$s 克</string>
     <string name="lang_title">语言</string>
     <string name="lang_busy">批次进行中不能切换语言</string>
     <string name="lang_close">关闭</string>

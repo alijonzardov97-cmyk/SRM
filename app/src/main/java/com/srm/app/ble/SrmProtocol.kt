@@ -48,6 +48,9 @@ object SrmProtocol {
         val angle = if (ext) b.short.toInt() and 0xFFFF else 0
         val flags2 = if (ext) b.get().toInt() and 0xFF else 0
         val ppr = if (ext) b.short.toInt() and 0xFFFF else 0
+        val dbg = data.size >= 26
+        val rawHx = if (dbg) { val lo = b.get().toInt() and 0xFF; val mid = b.get().toInt() and 0xFF; val hi = b.get().toInt(); (hi shl 16) or (mid shl 8) or lo } else 0
+        val p2p = if (dbg) b.short.toInt() and 0xFFFF else 0
         return DeviceState(
             opt1Top = flags and 1 != 0,
             opt2Bottom = flags and 2 != 0,
@@ -68,6 +71,9 @@ object SrmProtocol {
             parkBusy = flags2 and 2 != 0,
             parkDone = flags2 and 4 != 0,
             fgPpr = ppr / 10f,
+            hxDebug = dbg,
+            hxRaw = rawHx,
+            hxNoiseG = p2p / 100f,
         )
     }
 }

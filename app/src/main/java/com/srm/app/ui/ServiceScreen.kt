@@ -55,6 +55,15 @@ fun ServiceScreen(vm: AppViewModel) {
     ) {
         ScreenTitle(S(R.string.s184), S(R.string.s362))
 
+        val dev by vm.ble.state.collectAsState()
+        if (linked && dev.hxDebug) {
+            GlassCard {
+                Text(S(R.string.s460), color = SrmColors.Text, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                Text(S(R.string.s461, "${dev.hxRaw}"), color = SrmColors.Text, fontSize = 15.sp)
+                Text(S(R.string.s462, String.format(java.util.Locale.US, "%.2f", dev.hxNoiseG)), color = SrmColors.Accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
         if (ui.active) {
             GlassCard {
                 Text(ui.title, color = SrmColors.Text, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
