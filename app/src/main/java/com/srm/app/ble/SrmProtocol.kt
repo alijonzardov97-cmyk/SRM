@@ -96,6 +96,9 @@ data class DeviceState(
     val parkBusy: Boolean = false,
     val parkDone: Boolean = false,
     val fgPpr: Float = 0f,          // импульсов FG на оборот выходного вала, из платы
+    val hxDebug: Boolean = false,   // плата прислала сырое значение HX711 и шум (fw ≥ 17)
+    val hxRaw: Int = 0,             // сырое значение HX711, счёты
+    val hxNoiseG: Float = 0f,       // размах веса за последнюю секунду, г
     val turnDone: Boolean = false, // последнее отвинчивание завершено
     val fwVersion: Int = 0,   // версия прошивки платы; 0 = старая прошивка без версии
 )
