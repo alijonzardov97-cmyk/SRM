@@ -217,7 +217,7 @@ class FirmwareUpdater(private val ctx: Context, private val ble: BleClient) {
 
             // 3. завершение: плата проверяет CRC32 и переключает слот, затем перезагружается
             _state.value = FwState.Finishing
-            if (!ble.otaWrite(false, byteArrayOf(2))) fail(S(R.string.s451))
+            if (!ble.otaWrite(false, byteArrayOf(3))) fail(S(R.string.s451))   // 3 = OTA_END в прошивке (2 — это пакет данных)
             val end = waitFor(events, 0x82, 30_000) ?: fail(S(R.string.s452))
             when (u32(end, 1).toInt()) {
                 0 -> {}
