@@ -134,46 +134,14 @@ static bool hxRead(int32_t& out) {
     return true;
 }
 
-// Фильтр веса: медиана из 5 отсчётов -> адаптивное сглаживание -> зона нечувствительности.
-// В покое шум давится (постоянная ~1 с), при быстром изменении (>5 г) вес следует почти сразу.
-static int32_t hxHist[5];
-static uint8_t hxHistN = 0, hxHistI = 0;
-static float hxFilt = 0.0f;
-
-static void hxFilterReset(float g) {
-    hxHistN = 0; hxHistI = 0;
-    hxFilt = g;
-    weightG = g;
-}
-
-static int32_t hxMedian5() {
-    int32_t a[5];
-    uint8_t n = hxHistN;
-    for (uint8_t i = 0; i < n; i++) a[i] = hxHist[i];
-    for (uint8_t i = 1; i < n; i++) {            // сортировка вставками
-        int32_t v = a[i]; int j = i - 1;
-        while (j >= 0 && a[j] > v) { a[j + 1] = a[j]; j--; }
-        a[j + 1] = v;
-    }
-    return a[n / 2];
-}
-
 static void hxPoll() {
     int32_t r;
     if (hxRead(r)) {
         hxRaw = r;
         hxLastOk = millis();
-        bool first = !hxEverOk;
         hxEverOk = true;
-        hxHist[hxHistI] = r;
-        hxHistI = (hxHistI + 1) % 5;
-        if (hxHistN < 5) hxHistN++;
-        float g = (hxMedian5() - hxTare) / hxCounts;
-        if (first) { hxFilterReset(g); return; }
-        float err = g - hxFilt;
-        float a = (fabsf(err) > 5.0f) ? 0.7f : 0.15f;
-        hxFilt += a * err;
-        if (fabsf(hxFilt - weightG) >= 0.3f || fabsf(err) > 5.0f) weightG = hxFilt;   // зона нечувствительности
+        float g = (r - hxTare) / hxCounts;
+        weightG = hxEverOk ? (weightG * 0.5f + g * 0.5f) : g;
     }
 }
 
@@ -430,7 +398,7 @@ static void handle(const Packet& p) {
         case CMD_PING: break;
         case CMD_TARE: {
             int32_t r;
-            if (hxAverage(10, r)) { hxTare = r; prefs.putInt("tare", hxTare); hxFilterReset(0.0f); }
+            if (hxAverage(10, r)) { hxTare = r; prefs.putInt("tare", hxTare); weightG = 0; }
             break;
         }
         case CMD_ZERO_VAC:
@@ -444,7 +412,7 @@ static void handle(const Packet& p) {
                 if (fabsf(c) > 1.0f) {
                     hxCounts = c;
                     prefs.putFloat("cnt", hxCounts);
-                    hxFilterReset((float)p.value);
+                    weightG = (float)p.value;
                 }
             }
             break;
