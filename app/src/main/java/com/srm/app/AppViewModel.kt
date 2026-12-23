@@ -282,15 +282,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _mixTest = MutableStateFlow("")
     val mixTest: StateFlow<String> = _mixTest.asStateFlow()
     private var mixTestJob: kotlinx.coroutines.Job? = null
+    private val _mixTestRunning = MutableStateFlow(false)
+    val mixTestRunning: StateFlow<Boolean> = _mixTestRunning.asStateFlow()
 
     fun mixTestStart(cw: Boolean, speed: Int = 30) {
         if (runner.isActive || service.isActive || _alarm.value || ble.link.value != com.srm.app.ble.LinkState.READY || ble.demo.value) return
         if (!ble.state.value.opt2Bottom) {
-            _mixTest.value = S(R.string.s014)
+            mixTestJob?.cancel()
+            mixTestJob = viewModelScope.launch {
+                _mixTest.value = S(R.string.s014)
+                kotlinx.coroutines.delay(4000)
+                _mixTest.value = ""
+            }
             return
         }
         mixTestJob?.cancel()
         mixTestJob = viewModelScope.launch {
+            _mixTestRunning.value = true
             try {
                 _mixTest.value = S(if (cw) R.string.s467 else R.string.s466)
                 val sp = speed.coerceIn(5, 100)
@@ -299,6 +307,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 machine.stop(Node.MIXER)
                 _mixTest.value = ""
+                _mixTestRunning.value = false
             }
         }
     }

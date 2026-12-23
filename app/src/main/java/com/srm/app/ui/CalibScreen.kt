@@ -167,15 +167,16 @@ fun CalibScreen(vm: AppViewModel) {
             }
             RowDivider()
             val mixMsg by vm.mixTest.collectAsState()
+            val mixRun by vm.mixTestRunning.collectAsState()
             Text(S(R.string.s463), color = SrmColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Text(S(R.string.s468), color = SrmColors.Muted, fontSize = 12.sp)
             var mixPct by remember { mutableStateOf(30) }
             Stepper(S(R.string.s470), mixPct, 10, 10..100) { v -> mixPct = v }
             if (mixMsg.isNotEmpty()) Text(mixMsg, color = SrmColors.Text, fontSize = 14.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { vm.mixTestStart(false, mixPct) }, enabled = fgReady && mixMsg.isEmpty()) { Text(S(R.string.s464), color = SrmColors.Text) }
-                OutlinedButton(onClick = { vm.mixTestStart(true, mixPct) }, enabled = fgReady && mixMsg.isEmpty()) { Text(S(R.string.s465), color = SrmColors.Text) }
-                Button(onClick = { vm.mixTestStop() }, enabled = mixMsg.isNotEmpty(),
+                OutlinedButton(onClick = { vm.mixTestStart(false, mixPct) }, enabled = fgReady && !mixRun) { Text(S(R.string.s464), color = SrmColors.Text) }
+                OutlinedButton(onClick = { vm.mixTestStart(true, mixPct) }, enabled = fgReady && !mixRun) { Text(S(R.string.s465), color = SrmColors.Text) }
+                Button(onClick = { vm.mixTestStop() }, enabled = mixRun,
                     colors = ButtonDefaults.buttonColors(SrmColors.Accent, SrmColors.Ink)) { Text(S(R.string.s469), fontWeight = FontWeight.Bold) }
             }
             RowDivider()
