@@ -32,9 +32,9 @@ constexpr bool OPT_PULLUP = true;
 constexpr int PIN_MIX_PWM = 23;           // «PWM_M», скорость
 constexpr int PIN_MIX_DIR = 25;           // «CW/CCW»
 constexpr bool MIX_DIR_LEVEL = LOW;       // уровень CW/CCW для вращения ПРОТИВ часовой (рабочее направление); обратное = по часовой (отвинчивание)
-constexpr uint32_t MIX_PWM_HZ = 1000;
-constexpr bool MIX_PWM_OPEN_DRAIN = true;  // IO23 как открытый сток: «0» прижимает линию, «1» отпускает вывод и линию поднимает подтяжка мотора
-constexpr bool MIX_PWM_INVERT = true;     // вход скорости активен низким: стоп = высокий уровень (нужен диод анодом на синий провод, катодом на IO23)
+constexpr uint32_t MIX_PWM_HZ = 20000;     // 20 кГц: рекомендуемый диапазон для таких моторов 20–30 кГц (у DFRobot FIT0441), для JGB37-3525 точной цифры нет
+constexpr bool MIX_PWM_OPEN_DRAIN = false;  // IO23 как открытый сток (для схемы без транзистора): «0» прижимает линию, «1» отпускает вывод и линию поднимает подтяжка мотора
+constexpr bool MIX_PWM_INVERT = false;     // true: стоп = высокий уровень (схема с диодом); false: стоп = низкий (схема с NPN-транзистором и подтяжкой 5 В)
 
 // ---- Вибромотор: DRV2603 (U9) ----
 constexpr int PIN_VIB_EN = 27;
