@@ -311,7 +311,7 @@ static void setNode(uint8_t n, int v) {
             mixCw = cw;
             mixDirSign = cw ? -1 : 1;
             if (speedOf[n] == 0 && sp != 0) mixMoveMs = millis();
-            digitalWrite(PIN_MIX_DIR, cw ? !MIX_DIR_LEVEL : MIX_DIR_LEVEL);
+            digitalWrite(PIN_MIX_DIR, cw ? !MIX_DIR_LEVEL : MIX_DIR_LEVEL);   // при MIX_DIR_OPEN_DRAIN HIGH только отпускает вывод
             speedOf[n] = sp;
             ledcPercent(LEDC_MIX, abs(sp));
             break;
@@ -635,7 +635,7 @@ void setup() {
     pinMode(PIN_VALVE, OUTPUT);
     digitalWrite(PIN_VALVE, !VALVE_OPEN_LEVEL);
     pinMode(PIN_VIB_EN, OUTPUT); digitalWrite(PIN_VIB_EN, LOW);
-    pinMode(PIN_MIX_DIR, OUTPUT); digitalWrite(PIN_MIX_DIR, MIX_DIR_LEVEL);
+    pinMode(PIN_MIX_DIR, MIX_DIR_OPEN_DRAIN ? OUTPUT_OPEN_DRAIN : OUTPUT); digitalWrite(PIN_MIX_DIR, MIX_DIR_LEVEL);
     pinMode(PIN_LED_RED, OUTPUT); digitalWrite(PIN_LED_RED, LOW);
     pinMode(PIN_OPT1, OPT_PULLUP ? INPUT_PULLUP : INPUT);
     pinMode(PIN_OPT2, OPT_PULLUP ? INPUT_PULLUP : INPUT);
