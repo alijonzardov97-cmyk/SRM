@@ -470,6 +470,7 @@
     <string name="s465">По часовой</string>
     <string name="s466">Мешалка: против часовой, 3 с…</string>
     <string name="s467">Мешалка: по часовой, 3 с…</string>
-    <string name="s468">Крутит 3 с на 30 %. Нужна мешалка внизу</string>
+    <string name="s468">Крутит 3 с на выбранной скорости. Нужна мешалка внизу</string>
     <string name="s469">Стоп</string>
+    <string name="s470">Скорость проверки, %</string>
 </resources>
