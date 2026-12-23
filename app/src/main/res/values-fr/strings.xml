@@ -465,4 +465,11 @@
     <string name="lang_title">Langue</string>
     <string name="lang_busy">Impossible de changer la langue pendant un lot</string>
     <string name="lang_close">Fermer</string>
+    <string name="s463">Test du mélangeur</string>
+    <string name="s464">Sens antihoraire</string>
+    <string name="s465">Sens horaire</string>
+    <string name="s466">Mélangeur : antihoraire, 3 s…</string>
+    <string name="s467">Mélangeur : horaire, 3 s…</string>
+    <string name="s468">Tourne 3 s à 30 %. Le mélangeur doit être en bas</string>
+    <string name="s469">Arrêt</string>
 </resources>

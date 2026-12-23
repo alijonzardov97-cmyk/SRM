@@ -465,4 +465,11 @@
     <string name="lang_title">Язык</string>
     <string name="lang_busy">Язык нельзя менять во время партии</string>
     <string name="lang_close">Закрыть</string>
+    <string name="s463">Проверка мешалки</string>
+    <string name="s464">Против часовой</string>
+    <string name="s465">По часовой</string>
+    <string name="s466">Мешалка: против часовой, 3 с…</string>
+    <string name="s467">Мешалка: по часовой, 3 с…</string>
+    <string name="s468">Крутит 3 с на 30 %. Нужна мешалка внизу</string>
+    <string name="s469">Стоп</string>
 </resources>

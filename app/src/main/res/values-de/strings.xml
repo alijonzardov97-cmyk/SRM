@@ -465,4 +465,11 @@
     <string name="lang_title">Sprache</string>
     <string name="lang_busy">Während einer Charge kann die Sprache nicht gewechselt werden</string>
     <string name="lang_close">Schließen</string>
+    <string name="s463">Rührwerk prüfen</string>
+    <string name="s464">Gegen den Uhrzeigersinn</string>
+    <string name="s465">Im Uhrzeigersinn</string>
+    <string name="s466">Rührwerk: gegen den Uhrzeigersinn, 3 s…</string>
+    <string name="s467">Rührwerk: im Uhrzeigersinn, 3 s…</string>
+    <string name="s468">Läuft 3 s mit 30 %. Rührwerk muss unten stehen</string>
+    <string name="s469">Stopp</string>
 </resources>

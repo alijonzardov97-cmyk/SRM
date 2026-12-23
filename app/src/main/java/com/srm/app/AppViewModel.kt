@@ -278,6 +278,32 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     @Volatile private var calStartPulses = 0
     @Volatile private var calPulses = 0
 
+    // ---- ручная проверка направления мешалки: 3 с на 30 % ----
+    private val _mixTest = MutableStateFlow("")
+    val mixTest: StateFlow<String> = _mixTest.asStateFlow()
+    private var mixTestJob: kotlinx.coroutines.Job? = null
+
+    fun mixTestStart(cw: Boolean) {
+        if (runner.isActive || service.isActive || _alarm.value || ble.link.value != com.srm.app.ble.LinkState.READY || ble.demo.value) return
+        if (!ble.state.value.opt2Bottom) {
+            _mixTest.value = S(R.string.s014)
+            return
+        }
+        mixTestJob?.cancel()
+        mixTestJob = viewModelScope.launch {
+            try {
+                _mixTest.value = S(if (cw) R.string.s467 else R.string.s466)
+                machine.run(Node.MIXER, if (cw) -30 else 30)
+                kotlinx.coroutines.delay(3000)
+            } finally {
+                machine.stop(Node.MIXER)
+                _mixTest.value = ""
+            }
+        }
+    }
+
+    fun mixTestStop() { mixTestJob?.cancel() }
+
     fun fgCalStart() {
         if (runner.isActive || service.isActive || _alarm.value || ble.link.value != com.srm.app.ble.LinkState.READY || ble.demo.value) return
         if (!ble.state.value.opt2Bottom) {

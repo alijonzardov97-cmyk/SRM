@@ -465,4 +465,11 @@
     <string name="lang_title">Language</string>
     <string name="lang_busy">You can\'t change the language during a batch</string>
     <string name="lang_close">Close</string>
+    <string name="s463">Mixer check</string>
+    <string name="s464">Counter-clockwise</string>
+    <string name="s465">Clockwise</string>
+    <string name="s466">Mixer: counter-clockwise, 3 s…</string>
+    <string name="s467">Mixer: clockwise, 3 s…</string>
+    <string name="s468">Runs 3 s at 30 %. Mixer must be at the bottom</string>
+    <string name="s469">Stop</string>
 </resources>
