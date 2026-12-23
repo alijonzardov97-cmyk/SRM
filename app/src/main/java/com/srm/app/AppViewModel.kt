@@ -60,6 +60,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val inventory: StateFlow<Map<Node, Float>> = _inventory.asStateFlow()
 
     private val _settings = MutableStateFlow(store.loadSettings())
+
+    /** Мешалка осталась в стакане после отвинчивания: её масса вычитается из показываемого веса. */
+    private val _paddleInCup = MutableStateFlow(false)
+    val shownWeight: StateFlow<Float> = kotlinx.coroutines.flow.combine(ble.state, _paddleInCup, _settings) { st, p, set ->
+        if (p && set.mixerMassG > 0) (st.weightG - set.mixerMassG).coerceAtLeast(0f) else st.weightG
+    }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, 0f)
+    init {
+        // стакан снят с весов — мешалку больше не вычитаем
+        viewModelScope.launch {
+            ble.state.collect { if (_paddleInCup.value && it.weightG < _settings.value.mixerMassG * 0.5f) _paddleInCup.value = false }
+        }
+    }
     val settings: StateFlow<Settings> = _settings.asStateFlow()
 
     private val _marks = MutableStateFlow(store.loadMarks())
@@ -383,6 +395,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun startBatch() {
         if (_alarm.value || busy.value != null) return
+        _paddleInCup.value = false
         runner.start(selected)
         _screen.value = Screen.Dosing
     }
@@ -394,8 +407,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun batchFinished(recipe: Recipe, dosed: Map<Node, Float>) {
+        _paddleInCup.value = true
         mutateRecipes { list -> list.map { if (it.id == recipe.id) it.copy(lastUsed = System.currentTimeMillis()) else it } }
         _inventory.update { inv -> inv.mapValues { (n, v) -> (v - (dosed[n] ?: 0f)).coerceAtLeast(0f) } }
+        store.saveInventory(_inventory.value)
+    }
+
+    fun setStock(node: Node, grams: Float) {
+        val cap = _settings.value.capacity(node)
+        _inventory.update { it + (node to grams.coerceIn(0f, cap)) }
         store.saveInventory(_inventory.value)
     }
 

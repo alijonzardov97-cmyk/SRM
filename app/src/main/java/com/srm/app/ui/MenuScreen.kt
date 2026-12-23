@@ -195,6 +195,8 @@ fun ProcessScreen(vm: AppViewModel) {
             IntParam(S(R.string.s278), S(R.string.s279), s.slowPercent, 5, 10..100, { "${it} %" }) { v -> upd { it.copy(slowPercent = v) } }
             RowDivider()
             IntParam(S(R.string.s280), S(R.string.s281), s.stallSeconds, 1, 2..30, { S(R.string.s145, it) }) { v -> upd { it.copy(stallSeconds = v) } }
+            RowDivider()
+            IntParam(S(R.string.s479), S(R.string.s480), s.mixerMassG, 1, 0..500, { S(R.string.s285, it) }) { v -> upd { it.copy(mixerMassG = v) } }
         }
         SectionCard(S(R.string.s282), hint = S(R.string.s283)) {
             IntParam(S(R.string.s284), "", s.capA.toInt(), 50, 50..5000, { S(R.string.s285, it) }) { v -> upd { it.copy(capA = v.toFloat()) } }

@@ -475,4 +475,11 @@
     <string name="s470">Vitesse du test, %</string>
     <string name="s471">Connexion à la carte perdue</string>
     <string name="s472">Connexion à la carte perdue pendant le fonctionnement</string>
+    <string name="s473">Reste : %1$s</string>
+    <string name="s474">Quantité réellement restante dans le réservoir. Capacité : %1$d g.</string>
+    <string name="s475">Enregistrer</string>
+    <string name="s477">Saisir</string>
+    <string name="s478">Annuler</string>
+    <string name="s479">Masse de l'agitateur</string>
+    <string name="s480">Reste dans le gobelet après dévissage ; soustraite du poids affiché. 0 = désactivé</string>
 </resources>

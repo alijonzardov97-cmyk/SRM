@@ -21,6 +21,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,7 +70,9 @@ private val GREEN = Color(0xFF7BE0B0)
 fun HomeScreen(vm: AppViewModel, onConnect: () -> Unit) {
     val link by vm.ble.link.collectAsState()
     val st by vm.ble.state.collectAsState()
+    val shownW by vm.shownWeight.collectAsState()
     val inv by vm.inventory.collectAsState()
+    var setNode by remember { mutableStateOf<Pair<Node, String>?>(null) }
     val settings by vm.settings.collectAsState()
     val ready = link == LinkState.READY
     val demo by vm.ble.demo.collectAsState()
@@ -139,7 +145,7 @@ fun HomeScreen(vm: AppViewModel, onConnect: () -> Unit) {
                 GlassCard(Modifier.weight(0.8f), padding = 12.dp) {
                     Text(S(R.string.s209), color = SrmColors.Muted, fontSize = 13.sp, maxLines = 1)
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text(if (ready) fmt1(st.weightG) else "—", color = SrmColors.Text, fontSize = 30.sp,
+                        Text(if (ready) fmt1(shownW) else "—", color = SrmColors.Text, fontSize = 30.sp,
                             fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
                         Text(S(R.string.s179), color = SrmColors.Muted, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(bottom = 5.dp))
@@ -154,9 +160,34 @@ fun HomeScreen(vm: AppViewModel, onConnect: () -> Unit) {
                             val cut = name.lastIndexOf(' ')
                             val comp = n != Node.AUGER && cut > 0
                             Vial(Modifier.weight(1f), if (comp) name.substring(0, cut) else name, if (comp) name.substring(cut + 1) else "",
-                                levelColor(n), frac) { vm.refill(n) }
+                                levelColor(n), frac, inv[n] ?: 0f, { vm.refill(n) }) { setNode = n to name }
                         }
                 }
+            }
+            setNode?.let { (n, name) ->
+                val cap = settings.capacity(n)
+                var text by remember(n) { mutableStateOf((inv[n] ?: 0f).toInt().toString()) }
+                val v = text.replace(',', '.').toFloatOrNull()
+                AlertDialog(
+                    onDismissRequest = { setNode = null },
+                    title = { Text(S(R.string.s473, name)) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(S(R.string.s474, cap.toInt()), color = SrmColors.Muted, fontSize = 13.sp)
+                            OutlinedTextField(text, { text = it }, singleLine = true,
+                                suffix = { Text(S(R.string.s179)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf(25, 50, 75, 100).forEach { pc ->
+                                    OutlinedButton({ text = (cap * pc / 100f).toInt().toString() }, Modifier.weight(1f),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("$pc %", fontSize = 12.sp) }
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = { TextButton({ v?.let { vm.setStock(n, it) }; setNode = null }, enabled = v != null) { Text(S(R.string.s475)) } },
+                    dismissButton = { TextButton({ setNode = null }) { Text(S(R.string.s478)) } },
+                )
             }
             PrimaryButton(S(R.string.s112)) { vm.go(Screen.Batch) }
         }
@@ -164,7 +195,7 @@ fun HomeScreen(vm: AppViewModel, onConnect: () -> Unit) {
 }
 
 @Composable
-private fun Vial(modifier: Modifier, name: String, letter: String, color: Color, frac: Float, onRefill: () -> Unit) {
+private fun Vial(modifier: Modifier, name: String, letter: String, color: Color, frac: Float, grams: Float, onRefill: () -> Unit, onSet: () -> Unit) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(
             Modifier.width(38.dp).height(60.dp).clip(RoundedCornerShape(12.dp))
@@ -179,8 +210,11 @@ private fun Vial(modifier: Modifier, name: String, letter: String, color: Color,
             Text(letter.ifEmpty { " " }, color = color, fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold)
         }
         Text("${(frac * 100).toInt()} %", color = SrmColors.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text("${grams.toInt()}${S(R.string.s179)}", color = SrmColors.Muted, fontSize = 11.sp)
         TextButton(onClick = onRefill, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
             modifier = Modifier.height(24.dp)) { Text(S(R.string.s211), color = SrmColors.Accent, fontSize = 11.sp) }
+        TextButton(onClick = onSet, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+            modifier = Modifier.height(24.dp)) { Text(S(R.string.s477), color = SrmColors.Accent, fontSize = 11.sp) }
     }
 }
 

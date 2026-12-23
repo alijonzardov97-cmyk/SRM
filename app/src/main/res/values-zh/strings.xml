@@ -475,4 +475,11 @@
     <string name="s470">检查速度，%</string>
     <string name="s471">与主板的连接已断开</string>
     <string name="s472">运行中与主板的连接已断开</string>
+    <string name="s473">剩余量：%1$s</string>
+    <string name="s474">容器中实际剩余的量。容量：%1$d 克。</string>
+    <string name="s475">保存</string>
+    <string name="s477">设定</string>
+    <string name="s478">取消</string>
+    <string name="s479">搅拌器质量</string>
+    <string name="s480">拧下后留在杯中；从显示重量中扣除。0 = 不扣除</string>
 </resources>

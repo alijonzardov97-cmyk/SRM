@@ -81,6 +81,7 @@ data class Settings(
     val retractA: Int = 20,             // откачка остатка из трубки после дозировки, десятые доли секунды (20 = 2,0 с); 0 = выключена
     val retractB: Int = 20,
     val retractC: Int = 20,
+    val mixerMassG: Int = 0,            // масса мешалки, остающейся в стакане, г (вычитается из показываемого веса после партии)
 ) {
     /** Время обратного хода насоса после дозировки, мс. */
     fun retractMs(node: Node): Long = when (node) {
