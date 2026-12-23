@@ -33,6 +33,7 @@ constexpr int PIN_MIX_PWM = 23;           // «PWM_M», скорость
 constexpr int PIN_MIX_DIR = 25;           // «CW/CCW»
 constexpr bool MIX_DIR_LEVEL = LOW;       // уровень CW/CCW для вращения ПРОТИВ часовой (рабочее направление); обратное = по часовой (отвинчивание)
 constexpr uint32_t MIX_PWM_HZ = 1000;
+constexpr bool MIX_PWM_OPEN_DRAIN = true;  // IO23 как открытый сток: «0» прижимает линию, «1» отпускает вывод и линию поднимает подтяжка мотора
 constexpr bool MIX_PWM_INVERT = true;     // вход скорости активен низким: стоп = высокий уровень (нужен диод анодом на синий провод, катодом на IO23)
 
 // ---- Вибромотор: DRV2603 (U9) ----
