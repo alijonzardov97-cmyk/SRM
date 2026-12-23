@@ -38,6 +38,10 @@ class BleClient(private val context: Context) {
     private val _link = MutableStateFlow(LinkState.IDLE)
     val link: StateFlow<LinkState> = _link.asStateFlow()
 
+    /** Связь оборвалась сама (не по кнопке «отключиться»). */
+    private val _linkLost = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val linkLost: SharedFlow<Unit> = _linkLost.asSharedFlow()
+
     private val _state = MutableStateFlow(DeviceState())
     val state: StateFlow<DeviceState> = _state.asStateFlow()
 
@@ -225,7 +229,9 @@ class BleClient(private val context: Context) {
                 otaData = null
                 otaBusy = false
                 pendingWrite?.complete(-1)
+                val wasReady = _link.value == LinkState.READY
                 _link.value = LinkState.IDLE
+                if (wasReady) _linkLost.tryEmit(Unit)
             }
         }
 

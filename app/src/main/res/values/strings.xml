@@ -473,4 +473,6 @@
     <string name="s468">Крутит 3 с на выбранной скорости. Нужна мешалка внизу</string>
     <string name="s469">Стоп</string>
     <string name="s470">Скорость проверки, %</string>
+    <string name="s471">Связь с платой потеряна</string>
+    <string name="s472">Связь с платой потеряна во время работы</string>
 </resources>

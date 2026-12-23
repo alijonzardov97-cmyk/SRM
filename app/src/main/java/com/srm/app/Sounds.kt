@@ -102,6 +102,12 @@ class Sounds(private val scope: CoroutineScope) {
         AudioAttributes.USAGE_MEDIA,
     )
 
+    /** Предупреждение: два коротких сигнала. */
+    fun warn() = play(
+        listOf(bell(880.0, 150), silence(90), bell(880.0, 150)),
+        AudioAttributes.USAGE_MEDIA,
+    )
+
     /** Один цикл сирены (около секунды) по каналу будильника; повторяется, пока тревога не сброшена. */
     fun alarm() {
         val parts = mutableListOf<ShortArray>()

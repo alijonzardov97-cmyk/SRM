@@ -473,4 +473,6 @@
     <string name="s468">Läuft 3 s mit gewählter Geschwindigkeit. Rührwerk muss unten stehen</string>
     <string name="s469">Stopp</string>
     <string name="s470">Prüfgeschwindigkeit, %</string>
+    <string name="s471">Verbindung zur Platine verloren</string>
+    <string name="s472">Verbindung zur Platine während des Betriebs verloren</string>
 </resources>

@@ -138,9 +138,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             var prev = Triple(false, false, false)
             ble.state.map { Triple(it.error, it.mixerFault, it.liftFault) }.distinctUntilChanged().collect { cur ->
                 if (!runner.ui.value.active) {
-                    if (cur.second && !prev.second) eventLog.add(LogKind.ERROR, S(R.string.s008))
-                    if (cur.third && !prev.third) eventLog.add(LogKind.ERROR, S(R.string.s009))
-                    if (cur.first && !prev.first && !cur.second && !cur.third) eventLog.add(LogKind.ERROR, S(R.string.s010))
+                    if (cur.second && !prev.second) { eventLog.add(LogKind.ERROR, S(R.string.s008)); raiseAlarm() }
+                    if (cur.third && !prev.third) { eventLog.add(LogKind.ERROR, S(R.string.s009)); raiseAlarm() }
+                    if (cur.first && !prev.first && !cur.second && !cur.third) { eventLog.add(LogKind.ERROR, S(R.string.s010)); raiseAlarm() }
                 }
                 prev = cur
             }
@@ -166,6 +166,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private var ledJob: kotlinx.coroutines.Job? = null
 
+    /** Вибрация по шаблону «пауза, вибрация, пауза…» в миллисекундах. */
+    private fun vibrate(vararg pattern: Long) {
+        runCatching {
+            val v = getApplication<Application>().getSystemService(android.content.Context.VIBRATOR_SERVICE) as android.os.Vibrator
+            v.vibrate(android.os.VibrationEffect.createWaveform(pattern, -1))
+        }
+    }
+
+    /** Предупреждение (не авария): два коротких сигнала и короткая вибрация. */
+    private fun warn() {
+        if (_settings.value.sound) sounds.warn()
+        vibrate(0, 150, 100, 150)
+    }
+
     private fun raiseAlarm() {
         _alarm.value = true
         // красный светодиод на приборе мигает, пока тревога не сброшена (плата гасит его сама, если команды перестали приходить)
@@ -180,6 +194,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         alarmJob = viewModelScope.launch {
             while (_alarm.value) {
                 if (_settings.value.sound) sounds.alarm()
+                vibrate(0, 350, 150, 350)
                 kotlinx.coroutines.delay(1100)
             }
         }
@@ -210,6 +225,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 try {
                     if (want) androidx.core.content.ContextCompat.startForegroundService(ctx, i) else ctx.stopService(i)
                 } catch (_: Exception) {
+                }
+            }
+        }
+        viewModelScope.launch {
+            ble.linkLost.collect {
+                val working = runner.isActive || service.isActive || _mixTestRunning.value || machine.active.value.isNotEmpty()
+                if (working) {
+                    eventLog.add(LogKind.LINK, S(R.string.s472))
+                    raiseAlarm()
+                } else {
+                    eventLog.add(LogKind.LINK, S(R.string.s471))
+                    warn()
                 }
             }
         }
@@ -289,6 +316,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (runner.isActive || service.isActive || _alarm.value || ble.link.value != com.srm.app.ble.LinkState.READY || ble.demo.value) return
         if (!ble.state.value.opt2Bottom) {
             mixTestJob?.cancel()
+            warn()
             mixTestJob = viewModelScope.launch {
                 _mixTest.value = S(R.string.s014)
                 kotlinx.coroutines.delay(4000)
@@ -318,6 +346,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (runner.isActive || service.isActive || _alarm.value || ble.link.value != com.srm.app.ble.LinkState.READY || ble.demo.value) return
         if (!ble.state.value.opt2Bottom) {
             _fgCal.value = S(R.string.s014)
+            warn()
             return
         }
         viewModelScope.launch {
@@ -331,6 +360,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val s1 = ble.state.value.fgPulses
             calPulses = (s1 - s0) and 0xFFFF
             _fgCal.value = S(R.string.s016, calPulses)
+            if (_settings.value.sound) sounds.done()
         }
     }
 
