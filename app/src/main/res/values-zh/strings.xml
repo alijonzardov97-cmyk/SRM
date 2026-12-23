@@ -465,4 +465,11 @@
     <string name="lang_title">语言</string>
     <string name="lang_busy">批次进行中不能切换语言</string>
     <string name="lang_close">关闭</string>
+    <string name="s463">搅拌器检查</string>
+    <string name="s464">逆时针</string>
+    <string name="s465">顺时针</string>
+    <string name="s466">搅拌器：逆时针，3 秒…</string>
+    <string name="s467">搅拌器：顺时针，3 秒…</string>
+    <string name="s468">以 30% 转 3 秒。搅拌器须在最低位</string>
+    <string name="s469">停止</string>
 </resources>
