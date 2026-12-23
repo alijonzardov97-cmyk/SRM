@@ -1,6 +1,5 @@
 // SRM: прошивка ESP32. Протокол: docs/PROTOCOL.md (версия 1).
 #include <Arduino.h>
-#include <soc/gpio_struct.h>
 #include <Wire.h>
 #include <Preferences.h>
 #include <NimBLEDevice.h>
@@ -83,23 +82,19 @@ static void motor(const MotorCh& m, int value) {
 constexpr int LEDC_MIX = 0, LEDC_VIB = 1, LEDC_BLUE = 2;
 // Совместимо с ядром ESP32 для Arduino 2.x и 3.x: в 3.x ШИМ адресуется по выводу, в 2.x по каналу
 static int ledcPins[3] = {0, 0, 0};
-// Инверсия ШИМ мешалки: вход скорости мотора активен низким уровнем, в покое линия должна быть ВЫСОКОЙ
-static bool ledcInv[3] = {MIX_PWM_INVERT, false, false};
 static void ledcSetup8(int ch, int pin, uint32_t hz) {
     ledcPins[ch] = pin;
-    const uint32_t idle = ledcInv[ch] ? 1023 : 0;
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
     ledcAttach(pin, hz, 10);
-    ledcWrite(pin, idle);
+    ledcWrite(pin, 0);
 #else
     ledcSetup(ch, hz, 10);
     ledcAttachPin(pin, ch);
-    ledcWrite(ch, idle);
+    ledcWrite(ch, 0);
 #endif
 }
 static void ledcPercent(int ch, int percent) {
     uint32_t duty = (uint32_t)(constrain(percent, 0, 100) * 1023L / 100);
-    if (ledcInv[ch]) duty = 1023 - duty;
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
     ledcWrite(ledcPins[ch], duty);
 #else
@@ -311,7 +306,7 @@ static void setNode(uint8_t n, int v) {
             mixCw = cw;
             mixDirSign = cw ? -1 : 1;
             if (speedOf[n] == 0 && sp != 0) mixMoveMs = millis();
-            digitalWrite(PIN_MIX_DIR, cw ? !MIX_DIR_LEVEL : MIX_DIR_LEVEL);   // при MIX_DIR_OPEN_DRAIN HIGH только отпускает вывод
+            digitalWrite(PIN_MIX_DIR, cw ? !MIX_DIR_LEVEL : MIX_DIR_LEVEL);
             speedOf[n] = sp;
             ledcPercent(LEDC_MIX, abs(sp));
             break;
@@ -628,14 +623,11 @@ static void buttonsPoll() {
 
 // ---------- setup / loop ----------
 void setup() {
-    // мешалка: сразу держим линию скорости высокой (стоп), пока не поднят ШИМ
-    if (MIX_PWM_OPEN_DRAIN) pinMode(PIN_MIX_PWM, INPUT);   // отпущен: линию скорости держит подтяжка мотора
-    else { pinMode(PIN_MIX_PWM, OUTPUT); digitalWrite(PIN_MIX_PWM, MIX_PWM_INVERT ? HIGH : LOW); }
     // Первым делом всё безопасно: клапан закрыт, выходы выключены
     pinMode(PIN_VALVE, OUTPUT);
     digitalWrite(PIN_VALVE, !VALVE_OPEN_LEVEL);
     pinMode(PIN_VIB_EN, OUTPUT); digitalWrite(PIN_VIB_EN, LOW);
-    pinMode(PIN_MIX_DIR, MIX_DIR_OPEN_DRAIN ? OUTPUT_OPEN_DRAIN : OUTPUT); digitalWrite(PIN_MIX_DIR, MIX_DIR_LEVEL);
+    pinMode(PIN_MIX_DIR, OUTPUT); digitalWrite(PIN_MIX_DIR, MIX_DIR_LEVEL);
     pinMode(PIN_LED_RED, OUTPUT); digitalWrite(PIN_LED_RED, LOW);
     pinMode(PIN_OPT1, OPT_PULLUP ? INPUT_PULLUP : INPUT);
     pinMode(PIN_OPT2, OPT_PULLUP ? INPUT_PULLUP : INPUT);
@@ -646,7 +638,6 @@ void setup() {
     pinMode(PIN_HX_SCK, OUTPUT); digitalWrite(PIN_HX_SCK, LOW);
     pinMode(PIN_HX_DT, INPUT);
     ledcSetup8(LEDC_MIX, PIN_MIX_PWM, MIX_PWM_HZ);
-    if (MIX_PWM_OPEN_DRAIN) GPIO.pin[PIN_MIX_PWM].pad_driver = 1;   // открытый сток, ШИМ остаётся подключён к выводу
     ledcSetup8(LEDC_VIB, PIN_VIB_PWM, VIB_PWM_HZ);
     ledcSetup8(LEDC_BLUE, PIN_LED_BLUE, 1000);
 
