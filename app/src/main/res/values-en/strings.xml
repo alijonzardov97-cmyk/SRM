@@ -470,6 +470,7 @@
     <string name="s465">Clockwise</string>
     <string name="s466">Mixer: counter-clockwise, 3 s…</string>
     <string name="s467">Mixer: clockwise, 3 s…</string>
-    <string name="s468">Runs 3 s at 30 %. Mixer must be at the bottom</string>
+    <string name="s468">Runs 3 s at the chosen speed. Mixer must be at the bottom</string>
     <string name="s469">Stop</string>
+    <string name="s470">Check speed, %</string>
 </resources>

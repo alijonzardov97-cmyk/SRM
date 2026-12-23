@@ -470,6 +470,7 @@
     <string name="s465">Im Uhrzeigersinn</string>
     <string name="s466">Rührwerk: gegen den Uhrzeigersinn, 3 s…</string>
     <string name="s467">Rührwerk: im Uhrzeigersinn, 3 s…</string>
-    <string name="s468">Läuft 3 s mit 30 %. Rührwerk muss unten stehen</string>
+    <string name="s468">Läuft 3 s mit gewählter Geschwindigkeit. Rührwerk muss unten stehen</string>
     <string name="s469">Stopp</string>
+    <string name="s470">Prüfgeschwindigkeit, %</string>
 </resources>

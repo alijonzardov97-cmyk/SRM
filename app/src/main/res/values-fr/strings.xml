@@ -470,6 +470,7 @@
     <string name="s465">Sens horaire</string>
     <string name="s466">Mélangeur : antihoraire, 3 s…</string>
     <string name="s467">Mélangeur : horaire, 3 s…</string>
-    <string name="s468">Tourne 3 s à 30 %. Le mélangeur doit être en bas</string>
+    <string name="s468">Tourne 3 s à la vitesse choisie. Le mélangeur doit être en bas</string>
     <string name="s469">Arrêt</string>
+    <string name="s470">Vitesse du test, %</string>
 </resources>
