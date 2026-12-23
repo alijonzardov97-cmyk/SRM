@@ -33,7 +33,6 @@ constexpr int PIN_MIX_PWM = 23;           // «PWM_M», скорость
 constexpr int PIN_MIX_DIR = 25;           // «CW/CCW»
 constexpr bool MIX_DIR_LEVEL = LOW;       // уровень CW/CCW для вращения ПРОТИВ часовой (рабочее направление); обратное = по часовой (отвинчивание)
 constexpr uint32_t MIX_PWM_HZ = 1000;
-constexpr bool MIX_PWM_INVERT = true;       // драйвер мешалки инвертирован: низкий уровень на PWM = полная скорость, высокий = стоп
 
 // ---- Вибромотор: DRV2603 (U9) ----
 constexpr int PIN_VIB_EN = 27;
