@@ -480,6 +480,6 @@
     <string name="s475">Enregistrer</string>
     <string name="s477">Saisir</string>
     <string name="s478">Annuler</string>
-    <string name="s479">Masse de l'agitateur</string>
+    <string name="s479">Masse de l\'agitateur</string>
     <string name="s480">Reste dans le gobelet après dévissage ; soustraite du poids affiché. 0 = désactivé</string>
 </resources>
