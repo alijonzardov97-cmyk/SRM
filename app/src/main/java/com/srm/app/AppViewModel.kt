@@ -285,7 +285,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _mixTestRunning = MutableStateFlow(false)
     val mixTestRunning: StateFlow<Boolean> = _mixTestRunning.asStateFlow()
 
-    fun mixTestStart(cw: Boolean, speed: Int = 30) {
+    fun mixTestStart(cw: Boolean, speed: Int = 50) {
         if (runner.isActive || service.isActive || _alarm.value || ble.link.value != com.srm.app.ble.LinkState.READY || ble.demo.value) return
         if (!ble.state.value.opt2Bottom) {
             mixTestJob?.cancel()
@@ -321,7 +321,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         viewModelScope.launch {
-            val speed = 30
+            val speed = 50   // новый мотор трогается с места примерно с 40 %
             val s0 = ble.state.value.fgPulses
             _fgCal.value = S(R.string.s015)
             machine.run(Node.MIXER, speed)

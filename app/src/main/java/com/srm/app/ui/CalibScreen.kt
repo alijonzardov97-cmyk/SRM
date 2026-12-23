@@ -170,7 +170,7 @@ fun CalibScreen(vm: AppViewModel) {
             val mixRun by vm.mixTestRunning.collectAsState()
             Text(S(R.string.s463), color = SrmColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Text(S(R.string.s468), color = SrmColors.Muted, fontSize = 12.sp)
-            var mixPct by remember { mutableStateOf(30) }
+            var mixPct by remember { mutableStateOf(50) }
             Stepper(S(R.string.s470), mixPct, 10, 10..100) { v -> mixPct = v }
             if (mixMsg.isNotEmpty()) Text(mixMsg, color = SrmColors.Text, fontSize = 14.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
