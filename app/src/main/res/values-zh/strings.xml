@@ -473,4 +473,6 @@
     <string name="s468">以所选速度转 3 秒。搅拌器须在最低位</string>
     <string name="s469">停止</string>
     <string name="s470">检查速度，%</string>
+    <string name="s471">与主板的连接已断开</string>
+    <string name="s472">运行中与主板的连接已断开</string>
 </resources>

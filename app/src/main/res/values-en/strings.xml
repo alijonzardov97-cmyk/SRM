@@ -473,4 +473,6 @@
     <string name="s468">Runs 3 s at the chosen speed. Mixer must be at the bottom</string>
     <string name="s469">Stop</string>
     <string name="s470">Check speed, %</string>
+    <string name="s471">Connection to the board lost</string>
+    <string name="s472">Connection to the board lost while running</string>
 </resources>

@@ -473,4 +473,6 @@
     <string name="s468">Tourne 3 s à la vitesse choisie. Le mélangeur doit être en bas</string>
     <string name="s469">Arrêt</string>
     <string name="s470">Vitesse du test, %</string>
+    <string name="s471">Connexion à la carte perdue</string>
+    <string name="s472">Connexion à la carte perdue pendant le fonctionnement</string>
 </resources>
