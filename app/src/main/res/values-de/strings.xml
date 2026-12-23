@@ -475,4 +475,11 @@
     <string name="s470">Prüfgeschwindigkeit, %</string>
     <string name="s471">Verbindung zur Platine verloren</string>
     <string name="s472">Verbindung zur Platine während des Betriebs verloren</string>
+    <string name="s473">Restmenge: %1$s</string>
+    <string name="s474">Wie viel wirklich noch im Behälter ist. Kapazität: %1$d g.</string>
+    <string name="s475">Speichern</string>
+    <string name="s477">Eingeben</string>
+    <string name="s478">Abbrechen</string>
+    <string name="s479">Masse des Rührers</string>
+    <string name="s480">Bleibt nach dem Abschrauben im Becher; wird vom angezeigten Gewicht abgezogen. 0 = aus</string>
 </resources>

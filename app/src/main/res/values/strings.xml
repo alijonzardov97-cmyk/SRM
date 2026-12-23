@@ -475,4 +475,11 @@
     <string name="s470">Скорость проверки, %</string>
     <string name="s471">Связь с платой потеряна</string>
     <string name="s472">Связь с платой потеряна во время работы</string>
+    <string name="s473">Остаток: %1$s</string>
+    <string name="s474">Сколько реально осталось в ёмкости. Ёмкость: %1$d г.</string>
+    <string name="s475">Сохранить</string>
+    <string name="s477">Задать</string>
+    <string name="s478">Отмена</string>
+    <string name="s479">Масса мешалки</string>
+    <string name="s480">Остаётся в стакане после отвинчивания; вычитается из веса на экране. 0 = не вычитать</string>
 </resources>

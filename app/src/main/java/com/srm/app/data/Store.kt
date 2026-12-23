@@ -65,7 +65,7 @@ class Store(ctx: Context) {
             unscrewMs = p.getInt("set_unscrewMs2", d.unscrewMs), unscrewTurns10 = p.getInt("set_unscrewTurns", d.unscrewTurns10), unscrewSpeed = p.getInt("set_unscrewSp", d.unscrewSpeed), parkSpeed = p.getInt("set_parkSp", d.parkSpeed),
             descentSpeed = p.getInt("set_descent", d.descentSpeed), startSeconds = p.getInt("set_startSec", d.startSeconds), mixSpeed = p.getInt("set_mixSpeed", d.mixSpeed),
             slowPercent = p.getInt("set_slow", d.slowPercent), stallSeconds = p.getInt("set_stall", d.stallSeconds), sound = p.getBoolean("set_sound", d.sound),
-            retractA = p.getInt("set_retA", d.retractA), retractB = p.getInt("set_retB", d.retractB), retractC = p.getInt("set_retC", d.retractC),
+            retractA = p.getInt("set_retA", d.retractA), retractB = p.getInt("set_retB", d.retractB), retractC = p.getInt("set_retC", d.retractC), mixerMassG = p.getInt("set_mixMass", d.mixerMassG),
         )
     }
 
@@ -74,7 +74,7 @@ class Store(ctx: Context) {
             .putFloat("set_capBase", s.capBase).putInt("set_mixSec", s.mixSeconds).putInt("set_drip", s.dripSeconds).putInt("set_mix2", s.mix2Seconds)
             .putInt("set_unscrewMs2", s.unscrewMs).putInt("set_unscrewTurns", s.unscrewTurns10).putInt("set_unscrewSp", s.unscrewSpeed).putInt("set_parkSp", s.parkSpeed).putInt("set_descent", s.descentSpeed).putInt("set_startSec", s.startSeconds).putInt("set_mixSpeed", s.mixSpeed)
             .putInt("set_slow", s.slowPercent).putInt("set_stall", s.stallSeconds).putBoolean("set_sound", s.sound)
-            .putInt("set_retA", s.retractA).putInt("set_retB", s.retractB).putInt("set_retC", s.retractC).apply()
+            .putInt("set_retA", s.retractA).putInt("set_retB", s.retractB).putInt("set_retC", s.retractC).putInt("set_mixMass", s.mixerMassG).apply()
     }
     // ---- отметки «калибровка выполнена»: плата хранит значения сама, но не сообщает, задавались ли они ----
     fun loadMarks(): Map<String, Long> = MARK_KEYS.mapNotNull { k ->

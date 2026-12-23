@@ -71,6 +71,7 @@ import com.srm.app.machine.StageStatus
 fun DosingScreen(vm: AppViewModel) {
     val ui by vm.runner.ui.collectAsState()
     val st by vm.ble.state.collectAsState()
+    val shownW by vm.shownWeight.collectAsState()
     val cur = ui.stages.firstOrNull { it.status == StageStatus.ACTIVE }
     val frac = cur?.let { (it.done / it.target.coerceAtLeast(0.001f)).coerceIn(0f, 1f) } ?: 0f
     val unscrewDone = !ui.finished && ui.stages.lastOrNull()?.let { it.title.startsWith(S(R.string.s186)) && it.status == StageStatus.DONE } == true
@@ -133,7 +134,7 @@ fun DosingScreen(vm: AppViewModel) {
                     }
                     if (cur?.isMix == true && st.mixerRpm > 0) Text(S(R.string.s192, st.mixerRpm), color = SrmColors.Accent, fontSize = 13.sp)
                     Text(S(R.string.s193, fmt1(st.vacuumKpa)), color = SrmColors.Muted, fontSize = 13.sp)
-                    Text(S(R.string.s194, fmtG(st.weightG)), color = SrmColors.Muted, fontSize = 13.sp)
+                    Text(S(R.string.s194, fmtG(shownW)), color = SrmColors.Muted, fontSize = 13.sp)
                 }
             }
         }

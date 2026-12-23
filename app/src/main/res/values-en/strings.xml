@@ -475,4 +475,11 @@
     <string name="s470">Check speed, %</string>
     <string name="s471">Connection to the board lost</string>
     <string name="s472">Connection to the board lost while running</string>
+    <string name="s473">Remaining: %1$s</string>
+    <string name="s474">How much is really left in the container. Capacity: %1$d g.</string>
+    <string name="s475">Save</string>
+    <string name="s477">Set</string>
+    <string name="s478">Cancel</string>
+    <string name="s479">Mixer paddle mass</string>
+    <string name="s480">Stays in the cup after unscrewing; subtracted from the displayed weight. 0 = off</string>
 </resources>
