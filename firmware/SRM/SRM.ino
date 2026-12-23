@@ -82,23 +82,19 @@ static void motor(const MotorCh& m, int value) {
 constexpr int LEDC_MIX = 0, LEDC_VIB = 1, LEDC_BLUE = 2;
 // Совместимо с ядром ESP32 для Arduino 2.x и 3.x: в 3.x ШИМ адресуется по выводу, в 2.x по каналу
 static int ledcPins[3] = {0, 0, 0};
-static bool ledcInv[3] = {false, false, false};
 static void ledcSetup8(int ch, int pin, uint32_t hz) {
     ledcPins[ch] = pin;
-    ledcInv[ch] = (ch == LEDC_MIX) && MIX_PWM_INVERT;
-    const uint32_t idle = ledcInv[ch] ? 1023 : 0;
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
     ledcAttach(pin, hz, 10);
-    ledcWrite(pin, idle);
+    ledcWrite(pin, 0);
 #else
     ledcSetup(ch, hz, 10);
     ledcAttachPin(pin, ch);
-    ledcWrite(ch, idle);
+    ledcWrite(ch, 0);
 #endif
 }
 static void ledcPercent(int ch, int percent) {
     uint32_t duty = (uint32_t)(constrain(percent, 0, 100) * 1023L / 100);
-    if (ledcInv[ch]) duty = 1023 - duty;
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
     ledcWrite(ledcPins[ch], duty);
 #else
@@ -627,7 +623,6 @@ static void buttonsPoll() {
 
 // ---------- setup / loop ----------
 void setup() {
-    pinMode(PIN_MIX_PWM, OUTPUT); digitalWrite(PIN_MIX_PWM, MIX_PWM_INVERT ? HIGH : LOW);   // мешалка стоит с первой миллисекунды
     // Первым делом всё безопасно: клапан закрыт, выходы выключены
     pinMode(PIN_VALVE, OUTPUT);
     digitalWrite(PIN_VALVE, !VALVE_OPEN_LEVEL);
