@@ -29,13 +29,10 @@ constexpr bool OPT_TRIGGERED_LEVEL = HIGH; // уровень, когда луч 
 constexpr bool OPT_PULLUP = true;
 
 // ---- Мешалка JGB37 ----
-constexpr int PIN_MIX_PWM = 25;           // ТЕСТ: на плате к IO25 идёт белый провод (CW/CCW); меняем роли, чтобы проверить версию «синий и белый поменяны местами»
-constexpr int PIN_MIX_DIR = 23;           // ТЕСТ: на плате к IO23 идёт синий провод (PWM_M)
-constexpr bool MIX_DIR_OPEN_DRAIN = true;  // направление как открытый сток: LOW = провод на землю, HIGH = провод отпущен (в документации мотора: «свободен или на землю»)
+constexpr int PIN_MIX_PWM = 23;           // «PWM_M», скорость
+constexpr int PIN_MIX_DIR = 25;           // «CW/CCW»
 constexpr bool MIX_DIR_LEVEL = LOW;       // уровень CW/CCW для вращения ПРОТИВ часовой (рабочее направление); обратное = по часовой (отвинчивание)
 constexpr uint32_t MIX_PWM_HZ = 1000;
-constexpr bool MIX_PWM_OPEN_DRAIN = false;  // IO23 как открытый сток (для схемы без транзистора): «0» прижимает линию, «1» отпускает вывод и линию поднимает подтяжка мотора
-constexpr bool MIX_PWM_INVERT = false;     // true: стоп = высокий уровень (схема с диодом); false: стоп = низкий (схема с NPN-транзистором и подтяжкой 5 В)
 
 // ---- Вибромотор: DRV2603 (U9) ----
 constexpr int PIN_VIB_EN = 27;
@@ -75,7 +72,7 @@ constexpr bool BTN_ACTIVE_LEVEL = HIGH;   // уровень при касани�
 constexpr int PIN_MIX_FG = 12;
 constexpr float FG_PPR_DEFAULT = 60.0f;       // импульсов FG на оборот ВЫХОДНОГО вала (6 на оборот мотора × редуктор 10:1). Уточняется калибровкой в приложении и хранится в памяти платы
 constexpr uint32_t FG_MIN_US = 150;           // импульсы короче/чаще игнорируются (дребезг)
-constexpr bool MIX_STALL_DETECT = false;      // ВРЕМЕННО выключено на время отладки FG: true = останавливать мешалку и сообщать об ошибке, если FG молчит при включённом моторе
+constexpr bool MIX_STALL_DETECT = true;       // останавливать мешалку и сообщать об ошибке, если FG молчит при включённом моторе
 constexpr uint32_t MIX_STALL_MS = 2500;
 constexpr uint32_t MIX_TURN_TIMEOUT_MS = 6000; // максимум на отвинчивание «N оборотов»
 constexpr float PARK_COAST_PULSES = 1.0f;     // на сколько импульсов мешалка ещё провернётся по инерции после отключения при парковке
