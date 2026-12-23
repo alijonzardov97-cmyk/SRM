@@ -29,8 +29,8 @@ constexpr bool OPT_TRIGGERED_LEVEL = HIGH; // уровень, когда луч 
 constexpr bool OPT_PULLUP = true;
 
 // ---- Мешалка JGB37 ----
-constexpr int PIN_MIX_PWM = 23;           // «PWM_M», скорость
-constexpr int PIN_MIX_DIR = 25;           // «CW/CCW»
+constexpr int PIN_MIX_PWM = 25;           // ТЕСТ: на плате к IO25 идёт белый провод (CW/CCW); меняем роли, чтобы проверить версию «синий и белый поменяны местами»
+constexpr int PIN_MIX_DIR = 23;           // ТЕСТ: на плате к IO23 идёт синий провод (PWM_M)
 constexpr bool MIX_DIR_LEVEL = LOW;       // уровень CW/CCW для вращения ПРОТИВ часовой (рабочее направление); обратное = по часовой (отвинчивание)
 constexpr uint32_t MIX_PWM_HZ = 1000;
 constexpr bool MIX_PWM_OPEN_DRAIN = false;  // IO23 как открытый сток (для схемы без транзистора): «0» прижимает линию, «1» отпускает вывод и линию поднимает подтяжка мотора
