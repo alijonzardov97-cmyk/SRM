@@ -308,7 +308,7 @@ static void setNode(uint8_t n, int v) {
             if (speedOf[n] == 0 && sp != 0) mixMoveMs = millis();
             digitalWrite(PIN_MIX_DIR, cw ? !MIX_DIR_LEVEL : MIX_DIR_LEVEL);
             speedOf[n] = sp;
-            ledcPercent(LEDC_MIX, abs(sp));
+            { int p = abs(sp); ledcPercent(LEDC_MIX, p <= 0 ? 0 : MIX_MIN_DUTY_PCT + (p * (100 - MIX_MIN_DUTY_PCT) + 50) / 100); }   // 1…100 % команды -> MIX_MIN_DUTY_PCT…100 % ШИМ
             break;
         }
         case N_VIBRO:

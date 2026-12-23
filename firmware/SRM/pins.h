@@ -33,6 +33,7 @@ constexpr int PIN_MIX_PWM = 23;           // «PWM_M», скорость
 constexpr int PIN_MIX_DIR = 25;           // «CW/CCW»
 constexpr bool MIX_DIR_LEVEL = LOW;       // уровень CW/CCW для вращения ПРОТИВ часовой (рабочее направление); обратное = по часовой (отвинчивание)
 constexpr uint32_t MIX_PWM_HZ = 1000;
+constexpr int MIX_MIN_DUTY_PCT = 40;      // мотор трогается с места примерно с 40 % ШИМ: команда 1…100 % растягивается на 40…100 % скважности, 0 = стоп
 
 // ---- Вибромотор: DRV2603 (U9) ----
 constexpr int PIN_VIB_EN = 27;
