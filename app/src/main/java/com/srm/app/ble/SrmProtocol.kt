@@ -70,6 +70,7 @@ object SrmProtocol {
             zeroValid = flags2 and 1 != 0,
             parkBusy = flags2 and 2 != 0,
             parkDone = flags2 and 4 != 0,
+            atZero = flags2 and 8 != 0,
             fgPpr = ppr / 10f,
             hxDebug = dbg,
             hxRaw = rawHx,
@@ -95,6 +96,7 @@ data class DeviceState(
     val zeroValid: Boolean = false, // ноль задан (кнопкой «вверх» с нижней точки)
     val parkBusy: Boolean = false,
     val parkDone: Boolean = false,
+    val atZero: Boolean = false,    // мешалка в нулевом угле с допуском (fw ≥ 32)
     val fgPpr: Float = 0f,          // импульсов FG на оборот выходного вала, из платы
     val hxDebug: Boolean = false,   // плата прислала сырое значение HX711 и шум (fw ≥ 17)
     val hxRaw: Int = 0,             // сырое значение HX711, счёты

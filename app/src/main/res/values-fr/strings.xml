@@ -482,4 +482,5 @@
     <string name="s478">Annuler</string>
     <string name="s479">Masse de l\'agitateur</string>
     <string name="s480">Reste dans le gobelet après dévissage ; soustraite du poids affiché. 0 = désactivé</string>
+    <string name="s481">L\'agitateur n\'est pas à l\'angle zéro. Corrigez-le à la main et recommencez</string>
 </resources>

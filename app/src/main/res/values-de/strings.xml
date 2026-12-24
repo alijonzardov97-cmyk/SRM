@@ -482,4 +482,5 @@
     <string name="s478">Abbrechen</string>
     <string name="s479">Masse des Rührers</string>
     <string name="s480">Bleibt nach dem Abschrauben im Becher; wird vom angezeigten Gewicht abgezogen. 0 = aus</string>
+    <string name="s481">Der Rührer steht nicht auf Nullwinkel. Von Hand korrigieren und erneut versuchen</string>
 </resources>

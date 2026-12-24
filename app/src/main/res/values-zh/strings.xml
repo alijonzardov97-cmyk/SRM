@@ -482,4 +482,5 @@
     <string name="s478">取消</string>
     <string name="s479">搅拌器质量</string>
     <string name="s480">拧下后留在杯中；从显示重量中扣除。0 = 不扣除</string>
+    <string name="s481">搅拌器不在零角度。请手动调整后重试</string>
 </resources>

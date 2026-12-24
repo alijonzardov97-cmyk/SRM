@@ -482,4 +482,5 @@
     <string name="s478">Cancel</string>
     <string name="s479">Mixer paddle mass</string>
     <string name="s480">Stays in the cup after unscrewing; subtracted from the displayed weight. 0 = off</string>
+    <string name="s481">The mixer is not at zero angle. Adjust it by hand and retry</string>
 </resources>

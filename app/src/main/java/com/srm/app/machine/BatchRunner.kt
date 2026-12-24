@@ -374,6 +374,9 @@ class BatchRunner(
             if (now() - t0 > 25000L) throw BatchError(S(R.string.s057))
         }
         delay(300)
+        // перед подъёмом убедиться, что угол в допуске (иначе мешалка может удариться о механизм)
+        val s = ble.state.value
+        if (s.fwVersion >= 32 && !s.atZero) throw BatchError(S(R.string.s481))
     }
 
     /** Отвинчивание: плата сама вращает мешалку по часовой на заданное число оборотов (считает по сигналу FG). */
