@@ -360,7 +360,9 @@ static void setNode(uint8_t n, int v) {
             break;
         }
         case N_VIBRO:
-            speedOf[n] = constrain(v, 0, 100);
+            // DRV2603: в режиме PWM вибрации нет при скважности 0…50 %, полная сила только при 100 %.
+            // Поэтому любая команда «включить» (скорость > 0) даёт 100 % без регулировки, 0 — выключить.
+            speedOf[n] = v > 0 ? 100 : 0;
             digitalWrite(PIN_VIB_EN, speedOf[n] > 0 ? HIGH : LOW);
             ledcPercent(LEDC_VIB, speedOf[n]);
             break;
