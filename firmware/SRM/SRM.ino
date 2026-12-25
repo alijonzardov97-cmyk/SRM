@@ -38,14 +38,23 @@ constexpr uint32_t LIFT_MAX_MS = 30000;     // страховка: подъём 
 
 // ---------- PCA9685 ----------
 static bool pcaOk = false;
+static uint8_t pcaAddr = PCA_ADDR;     // реальный адрес PCA9685 на шине: если адресные ноги плавают, ищется сканированием
 
 static bool pcaWrite(uint8_t reg, const uint8_t* d, size_t n) {
-    Wire.beginTransmission(PCA_ADDR);
+    Wire.beginTransmission(pcaAddr);
     Wire.write(reg);
     for (size_t i = 0; i < n; i++) Wire.write(d[i]);
     return Wire.endTransmission() == 0;
 }
 static bool pcaWrite1(uint8_t reg, uint8_t v) { return pcaWrite(reg, &v, 1); }
+static bool pcaRead1(uint8_t reg, uint8_t* out) {
+    Wire.beginTransmission(pcaAddr);
+    Wire.write(reg);
+    if (Wire.endTransmission(false) != 0) return false;
+    if (Wire.requestFrom((int)pcaAddr, 1) != 1) return false;
+    *out = Wire.read();
+    return true;
+}
 
 static void pcaChannel(uint8_t ch, uint16_t duty /*0..4095, 4096 = полностью включён*/) {
     uint8_t b[4];
@@ -76,8 +85,27 @@ static bool pcaInit() {
     pcaOk = pcaWrite1(0x01, 0x04) && pcaOk;           // MODE2: totem pole
     pcaOk = pcaWrite1(0x00, 0x20) && pcaOk;           // MODE1: проснуться, auto-increment
     delay(2);
+    if (pcaOk) {                                        // проверка чтением: записанное должно читаться обратно
+        uint8_t m1 = 0, pr = 0;
+        pcaOk = pcaRead1(0x00, &m1) && pcaRead1(0xFE, &pr) && (m1 & 0x20) && pr == pre;
+    }
     pcaAllOff();
     return pcaOk;
+}
+// PCA9685 не отвечает по своему адресу: перебрать адреса 0x40…0x7F (кроме 0x70, общий вызов) и взять тот, где устройство ведёт себя как PCA9685
+static bool pcaFind() {
+    uint8_t keep = pcaAddr;
+    for (uint8_t a = 0x40; a <= 0x7F; a++) {
+        if (a == 0x70) continue;
+        Wire.beginTransmission(a);
+        if (Wire.endTransmission() != 0) continue;
+        pcaAddr = a;
+        uint8_t t;
+        if (!pcaRead1(0x00, &t) || !pcaRead1(0xFE, &t)) continue;   // сначала только чтение: чужое устройство не трогаем записью
+        if (pcaInit()) return true;
+    }
+    pcaAddr = keep;
+    return false;
 }
 
 // Мотор на DRV8837: value −100..100 %
@@ -509,7 +537,7 @@ static void sendState() {
     b[24] = p2p & 0xFF; b[25] = (p2p >> 8) & 0xFF;
     b[26] = (pcaOk ? 1 : 0) | (gpio_get_level((gpio_num_t)PIN_SDA) ? 2 : 0) | (gpio_get_level((gpio_num_t)PIN_SCL) ? 4 : 0);   // PCA9685 отвечает, уровни SDA/SCL в покое
     b[27] = pcaFails;
-    b[28] = pcaOk ? PCA_ADDR : i2cFound;                                                     // адрес, который откликается на шине
+    b[28] = pcaOk ? pcaAddr : i2cFound;                                                     // адрес, который откликается на шине
     stateChar->setValue(b, sizeof(b));
     stateChar->notify();
 }
@@ -670,7 +698,7 @@ void setup() {
     analogSetPinAttenuation(PIN_PRESSURE, ADC_11db);
 
     Wire.begin(PIN_SDA, PIN_SCL, 400000);
-    pcaInit();
+    if (!pcaInit()) pcaFind();
     stopAll();
 
     prefs.begin("srm", false);
@@ -795,7 +823,7 @@ void loop() {
     if (!pcaOk) {
         Wire.begin(PIN_SDA, PIN_SCL, 400000);
         if (pcaInit()) pcaOk = true;
-        else if (millis() - i2cScanMs > 3000) { i2cScanMs = millis(); i2cScan(); }
+        else if (millis() - i2cScanMs > 3000) { i2cScanMs = millis(); i2cScan(); if (pcaFind()) pcaOk = true; }
     }
 
     // 7. состояние в приложение
