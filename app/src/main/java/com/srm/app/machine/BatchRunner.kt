@@ -227,13 +227,27 @@ class BatchRunner(
         var lastProgressAt = t0
         var lastGot = 0f
         var issued = 0
+        val isAuger = node == Node.AUGER
+        var cycleAt = now()      // начало цикла вибро и плавного разгона шнека
+        var vibroOn = false
+        try {
         while (true) {
             ensureLink()
             if (paused) {
                 machine.stopAll()
                 while (paused) delay(100)
                 issued = 0
+                vibroOn = false
+                cycleAt = now()
                 lastProgressAt = now()
+            }
+            if (isAuger) {
+                // вибро: 3 с работает, 1 с отдыхает
+                val on = (now() - cycleAt) % (VIBRO_ON_MS + VIBRO_OFF_MS) < VIBRO_ON_MS
+                if (on != vibroOn) {
+                    if (on) machine.run(Node.VIBRO, 100) else machine.stop(Node.VIBRO)
+                    vibroOn = on
+                }
             }
             val got = weight() - w0
             modStage(i) { it.copy(done = got.coerceAtLeast(0f)) }
@@ -241,7 +255,12 @@ class BatchRunner(
             if (got >= target - 0.15f) break
             if (got > stock(node) + 0.5f) throw BatchError(S(R.string.s052, componentName(node)))
             val remaining = target - got
-            val speed = if (remaining < rate * 1.2f + 0.4f) settings().slowPercent else 100
+            var speed = if (remaining < rate * 1.2f + 0.4f) settings().slowPercent else 100
+            if (isAuger && speed == 100) {
+                // плавный старт: 20 % -> 100 % за AUGER_RAMP_MS ступеньками по 10 %
+                val k = ((now() - cycleAt).coerceAtLeast(0L).toFloat() / AUGER_RAMP_MS).coerceAtMost(1f)
+                speed = (((AUGER_START_PCT + (100 - AUGER_START_PCT) * k) / 10f).toInt() * 10).coerceIn(AUGER_START_PCT, 100)
+            }
             if (speed != issued) {
                 machine.run(node, speed)
                 issued = speed
@@ -253,6 +272,9 @@ class BatchRunner(
             if (now() - lastProgressAt > settings().stallSeconds * 1000L) throw BatchError(S(R.string.s053, componentName(node)))
             if (now() - t0 > (target / rate * 4000f).toLong() + 20000L) throw BatchError(S(R.string.s054))
             delay(100)
+        }
+        } finally {
+            if (isAuger) machine.stop(Node.VIBRO)
         }
         machine.stop(node)
         retract(node)   // остаток из трубки уходит обратно в ёмкость, а не в стакан; этап остаётся активным
@@ -401,5 +423,9 @@ class BatchRunner(
 
     private companion object {
         const val VENT_MS = 5000L
+        const val VIBRO_ON_MS = 3000L      // вибро при подаче основы: работает
+        const val VIBRO_OFF_MS = 1000L     // вибро при подаче основы: отдых
+        const val AUGER_RAMP_MS = 3000L    // плавный разгон шнека
+        const val AUGER_START_PCT = 20     // начальная скорость шнека
     }
 }
