@@ -46,7 +46,7 @@
     <string name="s044">Nullstellung des Rührers nicht gesetzt. Am Gerät „unten“ drücken, Rührer wie gewünscht einsetzen, dann „oben“</string>
     <string name="s045">Verbindung verloren. Die Platine hat alle Einheiten gestoppt</string>
     <string name="s046">Rührer dreht sich nicht: blockiert oder kein Drehzahlsignal. Becher und Rührer prüfen</string>
-    <string name="s047">Hub hat den Endschalter in 30 s nicht erreicht</string>
+    <string name="s047">Hub hat den Endschalter in 45 s nicht erreicht</string>
     <string name="s048">Mischen</string>
     <string name="s049">Abtropfen der Reste</string>
     <string name="s050">Mischen 2</string>

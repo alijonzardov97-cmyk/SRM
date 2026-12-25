@@ -46,7 +46,7 @@
     <string name="s044">Mixer zero position is not set. On the device press \"down\", set the mixer as needed, then \"up\"</string>
     <string name="s045">Connection lost. The board stopped all units</string>
     <string name="s046">Mixer is not turning: jammed or no speed signal. Check the cup and the mixer</string>
-    <string name="s047">Lift did not reach the limit switch within 30 s</string>
+    <string name="s047">Lift did not reach the limit switch within 45 s</string>
     <string name="s048">Mixing</string>
     <string name="s049">Draining residue</string>
     <string name="s050">Mixing 2</string>

@@ -46,7 +46,7 @@
     <string name="s044">La position zéro du mélangeur n\'est pas définie. Sur l\'appareil, appuyez sur « bas », placez le mélangeur, puis sur « haut »</string>
     <string name="s045">Connexion perdue. La carte a arrêté tous les modules</string>
     <string name="s046">Le mélangeur ne tourne pas : bloqué ou pas de signal de vitesse. Vérifiez le gobelet et le mélangeur</string>
-    <string name="s047">Le levage n\'a pas atteint la fin de course en 30 s</string>
+    <string name="s047">Le levage n\'a pas atteint la fin de course en 45 s</string>
     <string name="s048">Mélange</string>
     <string name="s049">Égouttage des résidus</string>
     <string name="s050">Mélange 2</string>

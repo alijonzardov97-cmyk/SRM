@@ -46,7 +46,7 @@
     <string name="s044">搅拌器零位未设定。请在设备上按“下”，按需放好搅拌器，再按“上”</string>
     <string name="s045">连接丢失。主板已停止所有部件</string>
     <string name="s046">搅拌器未转动：卡住或无转速信号。请检查杯子和搅拌器</string>
-    <string name="s047">升降机构 30 秒内未到达限位开关</string>
+    <string name="s047">升降机构 45 秒内未到达限位开关</string>
     <string name="s048">搅拌</string>
     <string name="s049">残液滴落</string>
     <string name="s050">搅拌 2</string>
