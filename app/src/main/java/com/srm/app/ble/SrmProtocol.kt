@@ -51,6 +51,10 @@ object SrmProtocol {
         val dbg = data.size >= 26
         val rawHx = if (dbg) { val lo = b.get().toInt() and 0xFF; val mid = b.get().toInt() and 0xFF; val hi = b.get().toInt(); (hi shl 16) or (mid shl 8) or lo } else 0
         val p2p = if (dbg) b.short.toInt() and 0xFFFF else 0
+        val i2c = data.size >= 29
+        val i2cFlags = if (i2c) b.get().toInt() and 0xFF else 0
+        val pcaFails = if (i2c) b.get().toInt() and 0xFF else 0
+        val i2cAddr = if (i2c) b.get().toInt() and 0xFF else 0
         return DeviceState(
             opt1Top = flags and 1 != 0,
             opt2Bottom = flags and 2 != 0,
@@ -75,6 +79,12 @@ object SrmProtocol {
             hxDebug = dbg,
             hxRaw = rawHx,
             hxNoiseG = p2p / 100f,
+            i2cDiag = i2c,
+            pcaOk = i2cFlags and 1 != 0,
+            sdaHigh = i2cFlags and 2 != 0,
+            sclHigh = i2cFlags and 4 != 0,
+            pcaFails = pcaFails,
+            i2cAddr = i2cAddr,
         )
     }
 }
@@ -101,6 +111,12 @@ data class DeviceState(
     val hxDebug: Boolean = false,   // плата прислала сырое значение HX711 и шум (fw ≥ 17)
     val hxRaw: Int = 0,             // сырое значение HX711, счёты
     val hxNoiseG: Float = 0f,       // размах веса за последнюю секунду, г
+    val i2cDiag: Boolean = false,   // плата прислала диагностику I2C (fw ≥ 34)
+    val pcaOk: Boolean = false,     // PCA9685 отвечает
+    val sdaHigh: Boolean = false,   // уровень SDA в покое
+    val sclHigh: Boolean = false,
+    val pcaFails: Int = 0,          // сколько раз PCA9685 пропадал с шины
+    val i2cAddr: Int = 0,           // адрес, откликнувшийся на шине (0 = никто)
     val turnDone: Boolean = false, // последнее отвинчивание завершено
     val fwVersion: Int = 0,   // версия прошивки платы; 0 = старая прошивка без версии
 )

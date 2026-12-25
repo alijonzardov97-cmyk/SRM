@@ -483,4 +483,10 @@
     <string name="s479">Масса мешалки</string>
     <string name="s480">Остаётся в стакане после отвинчивания; вычитается из веса на экране. 0 = не вычитать</string>
     <string name="s481">Мешалка не в нуле. Поправьте угол вручную и повторите</string>
+    <string name="s482">Шина I2C (драйверы насосов)</string>
+    <string name="s483">PCA9685: отвечает</string>
+    <string name="s484">PCA9685: НЕ отвечает</string>
+    <string name="s485">Уровни в покое: SDA=%1$s, SCL=%2$s</string>
+    <string name="s486">Адрес на шине: %1$s</string>
+    <string name="s487">Сколько раз пропадал: %1$d</string>
 </resources>

@@ -57,6 +57,17 @@ static void pcaChannel(uint8_t ch, uint16_t duty /*0..4095, 4096 = полнос�
 static void pcaAllOff() {
     for (int i = 0; i < 16; i++) pcaChannel(i, 0);
 }
+// диагностика шины I2C: сколько раз PCA9685 пропадал, какой адрес откликается, уровни линий в покое
+static uint8_t pcaFails = 0;
+static uint8_t i2cFound = 0;       // первый откликнувшийся адрес на шине (0 = никто)
+static uint32_t i2cScanMs = 0;
+static void i2cScan() {
+    i2cFound = 0;
+    for (uint8_t a = 1; a < 127; a++) {
+        Wire.beginTransmission(a);
+        if (Wire.endTransmission() == 0) { i2cFound = a; break; }
+    }
+}
 static bool pcaInit() {
     pcaOk = true;
     pcaOk = pcaWrite1(0x00, 0x10) && pcaOk;           // MODE1: sleep, чтобы менять PRE_SCALE
@@ -475,7 +486,7 @@ static void handle(const Packet& p) {
 
 static void sendState() {
     if (!connected || !stateChar) return;
-    uint8_t b[26] = {0};
+    uint8_t b[29] = {0};
     b[0] = 1;
     b[1] = (optTop() ? 1 : 0) | (optBottom() ? 2 : 0) | (valveOpen ? 4 : 0) | (error ? 8 : 0) | (turnJob ? 16 : 0) | (turnDone ? 32 : 0) | (mixerFault ? 64 : 0) | (liftFault ? 128 : 0);
     int16_t vac = (int16_t)lroundf(vacuumKpa * 10.0f);
@@ -496,6 +507,9 @@ static void sendState() {
     float p2pCg = (float)hxP2P / hxCounts * 100.0f;                                       // размах за 1 с, сотые грамма
     uint16_t p2p = p2pCg > 65535.0f ? 65535 : (uint16_t)p2pCg;
     b[24] = p2p & 0xFF; b[25] = (p2p >> 8) & 0xFF;
+    b[26] = (pcaOk ? 1 : 0) | (gpio_get_level((gpio_num_t)PIN_SDA) ? 2 : 0) | (gpio_get_level((gpio_num_t)PIN_SCL) ? 4 : 0);   // PCA9685 отвечает, уровни SDA/SCL в покое
+    b[27] = pcaFails;
+    b[28] = pcaOk ? PCA_ADDR : i2cFound;                                                     // адрес, который откликается на шине
     stateChar->setValue(b, sizeof(b));
     stateChar->notify();
 }
@@ -773,7 +787,16 @@ void loop() {
             ledcPercent(LEDC_BLUE, LED_BLUE_PCT);
         }
     }
-    if (!pcaOk) { Wire.begin(PIN_SDA, PIN_SCL, 400000); if (pcaInit()) pcaOk = true; }
+    {
+        static bool pcaWas = true;
+        if (pcaWas && !pcaOk && pcaFails < 255) pcaFails++;
+        pcaWas = pcaOk;
+    }
+    if (!pcaOk) {
+        Wire.begin(PIN_SDA, PIN_SCL, 400000);
+        if (pcaInit()) pcaOk = true;
+        else if (millis() - i2cScanMs > 3000) { i2cScanMs = millis(); i2cScan(); }
+    }
 
     // 7. состояние в приложение
     if (millis() - lastState >= STATE_PERIOD_MS) {

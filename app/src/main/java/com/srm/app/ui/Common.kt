@@ -181,3 +181,17 @@ fun LanguageChip(code: String, onClick: () -> Unit) {
         Text(code, color = SrmColors.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
 }
+
+
+/** Диагностика шины I2C драйвера насосов: видна, если плата с fw ≥ 34. */
+@Composable
+fun I2cDiagCard(dev: com.srm.app.ble.DeviceState) {
+    if (!dev.i2cDiag) return
+    GlassCard {
+        Text(S(R.string.s482), color = SrmColors.Text, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+        Text(S(if (dev.pcaOk) R.string.s483 else R.string.s484), color = if (dev.pcaOk) SrmColors.Ok else SrmColors.Danger, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(S(R.string.s485, if (dev.sdaHigh) "1" else "0", if (dev.sclHigh) "1" else "0"), color = SrmColors.Text, fontSize = 15.sp)
+        Text(S(R.string.s486, if (dev.i2cAddr == 0) "—" else "0x%02X".format(dev.i2cAddr)), color = SrmColors.Text, fontSize = 15.sp)
+        Text(S(R.string.s487, dev.pcaFails), color = SrmColors.Muted, fontSize = 14.sp)
+    }
+}

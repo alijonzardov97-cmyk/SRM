@@ -483,4 +483,10 @@
     <string name="s479">Mixer paddle mass</string>
     <string name="s480">Stays in the cup after unscrewing; subtracted from the displayed weight. 0 = off</string>
     <string name="s481">The mixer is not at zero angle. Adjust it by hand and retry</string>
+    <string name="s482">I2C bus (pump drivers)</string>
+    <string name="s483">PCA9685: responding</string>
+    <string name="s484">PCA9685: NOT responding</string>
+    <string name="s485">Idle levels: SDA=%1$s, SCL=%2$s</string>
+    <string name="s486">Address on bus: %1$s</string>
+    <string name="s487">Dropouts: %1$d</string>
 </resources>

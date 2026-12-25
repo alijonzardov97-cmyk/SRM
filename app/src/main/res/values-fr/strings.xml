@@ -483,4 +483,10 @@
     <string name="s479">Masse de l\'agitateur</string>
     <string name="s480">Reste dans le gobelet après dévissage ; soustraite du poids affiché. 0 = désactivé</string>
     <string name="s481">L\'agitateur n\'est pas à l\'angle zéro. Corrigez-le à la main et recommencez</string>
+    <string name="s482">Bus I2C (pilotes de pompes)</string>
+    <string name="s483">PCA9685 : répond</string>
+    <string name="s484">PCA9685 : NE répond PAS</string>
+    <string name="s485">Niveaux au repos : SDA=%1$s, SCL=%2$s</string>
+    <string name="s486">Adresse sur le bus : %1$s</string>
+    <string name="s487">Coupures : %1$d</string>
 </resources>

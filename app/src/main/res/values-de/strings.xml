@@ -483,4 +483,10 @@
     <string name="s479">Masse des Rührers</string>
     <string name="s480">Bleibt nach dem Abschrauben im Becher; wird vom angezeigten Gewicht abgezogen. 0 = aus</string>
     <string name="s481">Der Rührer steht nicht auf Nullwinkel. Von Hand korrigieren und erneut versuchen</string>
+    <string name="s482">I2C-Bus (Pumpentreiber)</string>
+    <string name="s483">PCA9685: antwortet</string>
+    <string name="s484">PCA9685: antwortet NICHT</string>
+    <string name="s485">Ruhepegel: SDA=%1$s, SCL=%2$s</string>
+    <string name="s486">Adresse am Bus: %1$s</string>
+    <string name="s487">Aussetzer: %1$d</string>
 </resources>

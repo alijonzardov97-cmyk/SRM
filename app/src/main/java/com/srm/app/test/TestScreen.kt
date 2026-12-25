@@ -106,6 +106,8 @@ fun TestScreen(vm: AppViewModel) {
                 modifier = Modifier.padding(bottom = 4.dp))
         }
 
+        com.srm.app.ui.I2cDiagCard(st)
+
         // положение мешалки: куда едет по команде подъёма, иначе по последнему концевику
         var lastPos by remember { mutableStateOf(true) } // true = верх
         val lift = active[Node.LIFT]
