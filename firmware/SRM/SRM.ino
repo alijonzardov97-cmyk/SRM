@@ -34,7 +34,7 @@ constexpr int      LED_BLUE_PCT = 100;      // яркость синего св�
 constexpr uint32_t LED_BLINK_MS = 250;      // полупериод мигания красного
 constexpr uint32_t ALARM_HOLD_MS = 1500;    // красный от команды приложения гаснет сам, если команда не повторяется
 constexpr uint32_t STATE_PERIOD_MS = 200;
-constexpr uint32_t LIFT_MAX_MS = 30000;     // страховка: подъём не дольше этого без концевика
+constexpr uint32_t LIFT_MAX_MS = 45000;     // страховка: подъём не дольше этого без концевика
 
 // ---------- PCA9685 ----------
 static bool pcaOk = false;

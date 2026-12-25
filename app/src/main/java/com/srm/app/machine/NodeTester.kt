@@ -131,7 +131,7 @@ class NodeTester(private val scope: CoroutineScope, private val machine: Machine
         fun reached(s: com.srm.app.ble.DeviceState) = if (dir < 0) s.opt2Bottom else s.opt1Top
         if (reached(ble.state.value)) return true
         machine.run(Node.LIFT, dir * 100)
-        val ok = withTimeoutOrNull(25_000L) { ble.state.first { reached(it) }; true } ?: false
+        val ok = withTimeoutOrNull(40_000L) { ble.state.first { reached(it) }; true } ?: false
         machine.stop(Node.LIFT)
         return ok
     }

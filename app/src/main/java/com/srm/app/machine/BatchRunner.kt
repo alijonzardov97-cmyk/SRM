@@ -317,7 +317,7 @@ class BatchRunner(
                 if (mixer != 0) machine.run(Node.MIXER, mixer)
                 issued = true
             }
-            if (now() - t0 > 25000L) throw BatchError(S(R.string.s055))
+            if (now() - t0 > 40000L) throw BatchError(S(R.string.s055))
             delay(50)
         }
         machine.stop(Node.LIFT)
@@ -371,7 +371,7 @@ class BatchRunner(
         while (!ble.state.value.parkDone) {
             ensureLink()
             delay(50)
-            if (now() - t0 > 25000L) throw BatchError(S(R.string.s057))
+            if (now() - t0 > 40000L) throw BatchError(S(R.string.s057))
         }
         delay(300)
         // перед подъёмом убедиться, что угол в допуске (иначе мешалка может удариться о механизм)
