@@ -376,7 +376,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val speed = fgCalSpeed.value.coerceIn(5, 50)   // прошивка растягивает 1…100 % на 40…100 % ШИМ: 5 % это примерно 43 % ШИМ, самый медленный уверенный ход
             val ppr = ble.state.value.fgPpr.takeIf { it > 1f } ?: 60f
             // останавливаемся чуть не доходя до метки: дальше только шажки вперёд
-            val target = Math.round(FG_CAL_REVS * ppr) - (4 + (speed - 5) / 2)   // на большей скорости выбег больше
+            // запас до метки на выбег: по замерам ~26 импульсов на 5 %, ~38 на 30 %, ~90 на 50 %
+            val margin = if (speed <= 30) 26 + Math.round((speed - 5) * 0.5f) else 38 + Math.round((speed - 30) * 2.6f)
+            val target = Math.round(FG_CAL_REVS * ppr) - margin
             fgCalS0 = ble.state.value.fgPulses   // мотор стоит, значение точное
             fgCalRej0 = ble.state.value.fgRejected
             calPulses = 0

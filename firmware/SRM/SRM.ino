@@ -264,7 +264,10 @@ static uint32_t parkPhaseMs = 0, parkJogMs = PARK_JOG_MS, parkJogP0 = 0;
 static uint8_t parkLaps = 0;
 static float parkCoast = PARK_COAST_PULSES;   // сколько импульсов мешалка проходит по инерции после остановки с ползущей скорости (подстраивается)
 static int32_t parkStopAngle = 0;
-static bool parkMeasure = false;
+static bool parkMeasure = false, parkMeasureFast = false;
+static float parkCoastFast = 20.0f;           // выбег после остановки с быстрого подхода (подстраивается, зависит от скорости)
+static int parkCoastSp = -1;                  // скорость, для которой оценена parkCoastFast
+static uint32_t parkSettleMs = PARK_SETTLE_MS;
 static int parkSp = 15;
 static volatile uint32_t fgRejected = 0;    // сколько импульсов FG отсеяно как помехи
 static volatile uint32_t fgPrevUs = 0;      // интервал между двумя последними принятыми импульсами
@@ -471,7 +474,8 @@ static void handle(const Packet& p) {
             parkJob = true;
             parkStartMs = millis();
             parkSp = sp; parkLaps = 0; parkJogMs = PARK_JOG_MS;
-            if (fgPpr - cur > PARK_FINE_ZONE_PULSES) { parkPhase = 1; setNode(N_MIXER, sp); }   // далеко: быстрый подход
+            if (parkCoastSp != sp) { parkCoastFast = 8.0f + 0.6f * sp; parkCoastSp = sp; }   // начальная оценка выбега для этой скорости
+            if (fgPpr - cur > parkCoastFast + PARK_AIM_PULSES + 2.0f) { parkPhase = 1; setNode(N_MIXER, sp); }   // далеко: быстрый подход
             else if (cur > fgPpr * 0.5f) { parkPhase = 4; setNode(N_MIXER, PARK_JOG_PCT); }       // близко, до нуля не дошли: плавный подход на ползущей скорости
             else { parkPhase = 3; parkPhaseMs = millis(); }                                      // чуть за нулём: проверка и при необходимости лишний круг
             break;
@@ -799,12 +803,19 @@ void loop() {
             float rem = fgPpr - cur;                              // сколько импульсов до нуля (вращение против часовой)
             if (nowMs - parkStartMs > PARK_TIMEOUT_MS) { stopNode(N_MIXER); parkJob = false; mixerFault = true; }
             else if (parkPhase == 1) {
-                if (rem <= PARK_FINE_ZONE_PULSES) { setNode(N_MIXER, PARK_JOG_PCT); parkPhase = 4; }   // замедляемся до ползущей скорости без остановки
+                // быстрый подход: останавливаемся с запасом на выбег, целимся на PARK_AIM_PULSES импульсов до нуля, добор ползущим ходом
+                if (rem <= parkCoastFast + PARK_AIM_PULSES) {
+                    stopNode(N_MIXER);
+                    parkStopAngle = mixAngleP; parkMeasure = true; parkMeasureFast = true;
+                    parkSettleMs = PARK_SETTLE_FAST_MS;
+                    parkPhase = 3; parkPhaseMs = nowMs;
+                }
             } else if (parkPhase == 4) {
                 // плавный подход: стоп за parkCoast импульсов до нуля, остальное доедет по инерции
                 if (rem <= parkCoast || parkInTol()) {
                     stopNode(N_MIXER);
-                    parkStopAngle = mixAngleP; parkMeasure = true;
+                    parkStopAngle = mixAngleP; parkMeasure = true; parkMeasureFast = false;
+                    parkSettleMs = PARK_SETTLE_MS;
                     parkPhase = 3; parkPhaseMs = nowMs;
                 }
             } else if (parkPhase == 2) {
@@ -813,17 +824,22 @@ void loop() {
                     if (fgPulses == parkJogP0 && parkJogMs < PARK_JOG_MAX_MS) parkJogMs += 40;   // порция не сдвинула мешалку: удлиняем
                     parkPhase = 3; parkPhaseMs = nowMs;
                 }
-            } else if (parkPhase == 3 && nowMs - parkPhaseMs >= PARK_SETTLE_MS) {
+            } else if (parkPhase == 3 && nowMs - parkPhaseMs >= parkSettleMs) {
                 if (parkMeasure) {   // измерили выбег после остановки: уточняем оценку
                     float d = fabsf((float)(mixAngleP - parkStopAngle));
-                    parkCoast = constrain(0.6f * parkCoast + 0.4f * d, 0.0f, PARK_COAST_MAX_PULSES);
+                    if (parkMeasureFast) parkCoastFast = constrain(0.5f * parkCoastFast + 0.5f * d, 0.0f, PARK_COAST_FAST_MAX_PULSES);
+                    else parkCoast = constrain(0.6f * parkCoast + 0.4f * d, 0.0f, PARK_COAST_MAX_PULSES);
                     parkMeasure = false;
                 }
+                parkSettleMs = PARK_SETTLE_MS;
                 if (parkInTol()) { parkJob = false; parkDone = true; parkPhase = 0; }
-                else if (cur > fgPpr * 0.5f) {                    // не дошли до нуля: ещё порция
-                    parkJogP0 = fgPulses;
-                    setNode(N_MIXER, PARK_JOG_PCT);
-                    parkPhase = 2; parkPhaseMs = nowMs;
+                else if (cur > fgPpr * 0.5f) {                    // не дошли до нуля
+                    if (rem > parkCoast + 3.0f) { setNode(N_MIXER, PARK_JOG_PCT); parkPhase = 4; }   // далеко: добор ползущим ходом
+                    else {                                                                            // совсем рядом: короткая порция
+                        parkJogP0 = fgPulses;
+                        setNode(N_MIXER, PARK_JOG_PCT);
+                        parkPhase = 2; parkPhaseMs = nowMs;
+                    }
                 } else if (++parkLaps > PARK_MAX_LAPS) {          // перелетели ноль: назад нельзя (по часовой — отвинчивание), идём лишний круг
                     parkJob = false; mixerFault = true;
                 } else { parkPhase = 1; setNode(N_MIXER, parkSp); }
