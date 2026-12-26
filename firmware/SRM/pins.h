@@ -45,8 +45,7 @@ constexpr int PIN_VALVE = 14;
 constexpr bool VALVE_OPEN_LEVEL = HIGH;   // KL=1: Q2 открыт, Q1 (P-канал) открыт, питание на клапан
 
 // ---- Светодиод XP8 ----
-constexpr int PIN_LED_BLUE = 19;          // «Led B»: узел 8 (0..100 %)
-constexpr int PIN_LED_RED = 18;           // «Led R»: горит при ошибке
+constexpr int PIN_LED = 18;               // единственный светодиод (бывший «Led R»): горит в норме, мигает при аварии
 
 // ---- Весы HX711 ----
 constexpr int PIN_HX_DT = 16;

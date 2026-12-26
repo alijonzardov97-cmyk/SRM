@@ -30,8 +30,7 @@ struct OtaMsg { uint8_t type; uint32_t a, b; uint16_t len; uint8_t d[240]; };
 enum OtaType : uint8_t { OTA_BEGIN = 1, OTA_DATA = 2, OTA_END = 3, OTA_ABORT = 4 };
 
 constexpr uint32_t WATCHDOG_MS = 1500;
-constexpr int      LED_BLUE_PCT = 100;      // яркость синего светодиода «всё хорошо», %
-constexpr uint32_t LED_BLINK_MS = 250;      // полупериод мигания красного
+constexpr uint32_t LED_BLINK_MS = 250;      // полупериод мигания светодиода при аварии
 constexpr uint32_t ALARM_HOLD_MS = 1500;    // красный от команды приложения гаснет сам, если команда не повторяется
 constexpr uint32_t STATE_PERIOD_MS = 200;
 constexpr uint32_t LIFT_MAX_MS = 45000;     // страховка: подъём не дольше этого без концевика
@@ -118,9 +117,9 @@ static void motor(const MotorCh& m, int value) {
 }
 
 // ---------- LEDC ----------
-constexpr int LEDC_MIX = 0, LEDC_VIB = 1, LEDC_BLUE = 2;
+constexpr int LEDC_MIX = 0, LEDC_VIB = 1;
 // Совместимо с ядром ESP32 для Arduino 2.x и 3.x: в 3.x ШИМ адресуется по выводу, в 2.x по каналу
-static int ledcPins[3] = {0, 0, 0};
+static int ledcPins[2] = {0, 0};
 static void ledcSetup8(int ch, int pin, uint32_t hz) {
     ledcPins[ch] = pin;
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
@@ -367,7 +366,7 @@ static void setNode(uint8_t n, int v) {
             ledcPercent(LEDC_VIB, speedOf[n]);
             break;
         case N_LED:
-            // индикация ведёт сама плата: синий горит, пока питание есть и ошибок нет; красный мигает при ошибке.
+            // индикация ведёт сама плата: единственный светодиод горит, пока питание есть и ошибок нет, и мигает при ошибке.
             // значение < 0 = «авария» от приложения (повторяется каждые 500 мс), 0 и больше = снять аварию
             if (v < 0) { alarmArmed = true; alarmUntilMs = millis() + ALARM_HOLD_MS; }
             else alarmArmed = false;
@@ -683,7 +682,7 @@ void setup() {
     digitalWrite(PIN_VALVE, !VALVE_OPEN_LEVEL);
     pinMode(PIN_VIB_EN, OUTPUT); digitalWrite(PIN_VIB_EN, LOW);
     pinMode(PIN_MIX_DIR, OUTPUT); digitalWrite(PIN_MIX_DIR, MIX_DIR_LEVEL);
-    pinMode(PIN_LED_RED, OUTPUT); digitalWrite(PIN_LED_RED, LOW);
+    pinMode(PIN_LED, OUTPUT); digitalWrite(PIN_LED, HIGH);   // единственный светодиод: горит, пока всё в норме
     pinMode(PIN_OPT1, OPT_PULLUP ? INPUT_PULLUP : INPUT);
     pinMode(PIN_OPT2, OPT_PULLUP ? INPUT_PULLUP : INPUT);
     pinMode(PIN_BTN_DOWN, BTN_ACTIVE_LEVEL ? INPUT_PULLDOWN : INPUT_PULLUP);
@@ -694,7 +693,6 @@ void setup() {
     pinMode(PIN_HX_DT, INPUT);
     ledcSetup8(LEDC_MIX, PIN_MIX_PWM, MIX_PWM_HZ);
     ledcSetup8(LEDC_VIB, PIN_VIB_PWM, VIB_PWM_HZ);
-    ledcSetup8(LEDC_BLUE, PIN_LED_BLUE, 1000);
 
     Serial.begin(115200);
     analogSetPinAttenuation(PIN_PRESSURE, ADC_11db);
@@ -809,12 +807,10 @@ void loop() {
     {
         bool alarmCmd = alarmArmed && (int32_t)(alarmUntilMs - millis()) > 0;
         if (error || alarmCmd) {
-            // авария: красный мигает, синий гаснет (красный в приоритете)
-            ledcPercent(LEDC_BLUE, 0);
-            digitalWrite(PIN_LED_RED, ((millis() / LED_BLINK_MS) & 1) ? HIGH : LOW);
+            // авария: светодиод мигает
+            digitalWrite(PIN_LED, ((millis() / LED_BLINK_MS) & 1) ? HIGH : LOW);
         } else {
-            digitalWrite(PIN_LED_RED, LOW);
-            ledcPercent(LEDC_BLUE, LED_BLUE_PCT);
+            digitalWrite(PIN_LED, HIGH);   // норма: горит постоянно
         }
     }
     {
