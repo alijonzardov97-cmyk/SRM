@@ -489,4 +489,9 @@
     <string name="s485">Idle levels: SDA=%1$s, SCL=%2$s</string>
     <string name="s486">Address on bus: %1$s</string>
     <string name="s487">Dropouts: %1$d</string>
+    <string name="s488">Mixing under vacuum</string>
+    <string name="s489">Check vacuum before start and during the batch, release it by the sensor. Turn off if the dome has no vacuum</string>
+    <string name="s490">No vacuum under the dome. Press the dome down and turn the vacuum on</string>
+    <string name="s491">Vacuum lost. Restore it and press Continue</string>
+    <string name="s492">Vacuum was not released within 15 s, do not remove the dome</string>
 </resources>

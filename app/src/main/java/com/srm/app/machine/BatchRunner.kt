@@ -40,6 +40,7 @@ data class BatchUi(
     val paused: Boolean = false,
     val finished: Boolean = false,
     val error: String? = null,
+    val note: String? = null,
     val stages: List<StageUi> = emptyList(),
 )
 
@@ -77,6 +78,9 @@ class BatchRunner(
         Node.PUMP_B to Color(0xFF4FD1B5), Node.PUMP_C to Color(0xFFFFA95C),
     )
 
+    private var vacGuard = false
+    private var vacLostAt = 0L
+
     val isActive: Boolean get() = job?.isActive == true
 
     fun start(recipe: Recipe) {
@@ -100,10 +104,17 @@ class BatchRunner(
             _events.tryEmit(BatchEvent.ALARM)
             return
         }
+        if (settings().useVacuum && ble.link.value == LinkState.READY && ble.state.value.vacuumKpa > VAC_OK_KPA) {
+            _ui.value = BatchUi(recipe.name, active = false, error = S(R.string.s490))
+            _events.tryEmit(BatchEvent.ALARM)
+            return
+        }
         val stages = stagesOf(recipe)
         _ui.value = BatchUi(recipe.name, active = true, stages = stages)
         _events.tryEmit(BatchEvent.START)
         dosedNow.clear()
+        vacLostAt = 0L
+        vacGuard = settings().useVacuum
         machine.lockButtons(true)
         job = scope.launch {
             var completed = false
@@ -116,6 +127,7 @@ class BatchRunner(
                 _ui.update { it.copy(active = false, error = e.message) }
                 _events.tryEmit(BatchEvent.ALARM)
             } finally {
+                vacGuard = false
                 machine.stopAll()
                 machine.lockButtons(false)
                 // оборванная партия: уже налитое всё равно списывается с остатков
@@ -132,7 +144,8 @@ class BatchRunner(
 
     fun resume() {
         paused = false
-        _ui.update { it.copy(paused = false) }
+        vacLostAt = 0L
+        _ui.update { it.copy(paused = false, note = null) }
     }
 
     fun stop() {
@@ -155,6 +168,17 @@ class BatchRunner(
         if (st.mixerFault) throw BatchError(S(R.string.s046))
         if (st.liftFault) throw BatchError(S(R.string.s047))
         if (st.error) throw BatchError(S(R.string.s010))
+        if (vacGuard && !paused) {
+            // вакуум пропал дольше VAC_LOST_MS подряд: пауза, продолжить можно после восстановления
+            if (st.vacuumKpa > VAC_OK_KPA) {
+                if (vacLostAt == 0L) vacLostAt = now()
+                else if (now() - vacLostAt > VAC_LOST_MS) {
+                    pause()
+                    _ui.update { it.copy(note = S(R.string.s491)) }
+                    _events.tryEmit(BatchEvent.ALARM)
+                }
+            } else vacLostAt = 0L
+        }
     }
 
     private fun modStage(i: Int, f: (StageUi) -> StageUi) =
@@ -311,14 +335,23 @@ class BatchRunner(
 
     /** Сброс вакуума: клапан впускает воздух под купол, чтобы его можно было снять. */
     private suspend fun vent() {
+        vacGuard = false
+        if (!settings().useVacuum) return   // без вакуума сбрасывать нечего
         machine.run(Node.VALVE, 1)
         var ms = 0L
-        while (ms < VENT_MS) {
-            ensureLink()
-            delay(200)
-            ms += 200
+        var settled = 0L
+        try {
+            while (true) {
+                ensureLink()
+                delay(200)
+                ms += 200
+                if (ble.state.value.vacuumKpa > VAC_OK_KPA) settled += 200 else settled = 0L
+                if (settled >= VENT_HOLD_MS) break
+                if (ms >= VENT_MAX_MS) throw BatchError(S(R.string.s492))
+            }
+        } finally {
+            machine.stop(Node.VALVE)
         }
-        machine.stop(Node.VALVE)
     }
 
     /** Движение мешалки к концевику. mixer != 0: мешалка вращается (против часовой) на этих оборотах всё время спуска. */
@@ -422,7 +455,10 @@ class BatchRunner(
     }
 
     private companion object {
-        const val VENT_MS = 5000L
+        const val VENT_HOLD_MS = 1000L     // выдержка после выравнивания давления
+        const val VENT_MAX_MS = 15000L     // предельное время сброса вакуума
+        const val VAC_OK_KPA = -1f         // выше этого значения вакуума нет
+        const val VAC_LOST_MS = 2000L      // сколько вакуум может отсутствовать до паузы
         const val VIBRO_ON_MS = 3000L      // вибро при подаче основы: работает
         const val VIBRO_OFF_MS = 1000L     // вибро при подаче основы: отдых
         const val AUGER_RAMP_MS = 3000L    // плавный разгон шнека

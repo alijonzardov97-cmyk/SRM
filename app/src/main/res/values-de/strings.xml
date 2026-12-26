@@ -489,4 +489,9 @@
     <string name="s485">Ruhepegel: SDA=%1$s, SCL=%2$s</string>
     <string name="s486">Adresse am Bus: %1$s</string>
     <string name="s487">Aussetzer: %1$d</string>
+    <string name="s488">Mischen unter Vakuum</string>
+    <string name="s489">Vakuum vor dem Start und während der Charge prüfen, per Sensor ablassen. Ausschalten, wenn die Haube kein Vakuum hat</string>
+    <string name="s490">Kein Vakuum unter der Haube. Haube andrücken und Vakuum einschalten</string>
+    <string name="s491">Vakuum verloren. Wiederherstellen und auf Weiter tippen</string>
+    <string name="s492">Vakuum nicht innerhalb von 15 s abgelassen, Haube nicht abnehmen</string>
 </resources>

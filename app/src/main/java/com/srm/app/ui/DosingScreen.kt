@@ -161,6 +161,7 @@ fun DosingScreen(vm: AppViewModel) {
         }
 
         ui.error?.let { Text(it, color = SrmColors.Danger, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+        if (ui.paused) ui.note?.let { Text(it, color = SrmColors.Danger, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
 
         if (ui.active) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

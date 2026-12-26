@@ -489,4 +489,9 @@
     <string name="s485">空闲电平：SDA=%1$s，SCL=%2$s</string>
     <string name="s486">总线地址：%1$s</string>
     <string name="s487">掉线次数：%1$d</string>
+    <string name="s488">真空搅拌</string>
+    <string name="s489">启动前和批次过程中检查真空，并按传感器释放真空。罩内无真空时请关闭</string>
+    <string name="s490">罩内无真空。请压紧罩并开启真空</string>
+    <string name="s491">真空丢失。请恢复真空后点击继续</string>
+    <string name="s492">15 秒内未释放真空，请勿取下罩</string>
 </resources>

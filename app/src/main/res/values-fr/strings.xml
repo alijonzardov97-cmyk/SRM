@@ -489,4 +489,9 @@
     <string name="s485">Niveaux au repos : SDA=%1$s, SCL=%2$s</string>
     <string name="s486">Adresse sur le bus : %1$s</string>
     <string name="s487">Coupures : %1$d</string>
+    <string name="s488">Mélange sous vide</string>
+    <string name="s489">Vérifier le vide avant le départ et pendant le lot, le relâcher selon le capteur. Désactiver si le dôme est sans vide</string>
+    <string name="s490">Pas de vide sous le dôme. Appuyez sur le dôme et activez le vide</string>
+    <string name="s491">Vide perdu. Rétablissez-le et appuyez sur Continuer</string>
+    <string name="s492">Vide non relâché en 15 s, ne retirez pas le dôme</string>
 </resources>

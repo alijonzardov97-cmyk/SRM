@@ -197,6 +197,14 @@ fun ProcessScreen(vm: AppViewModel) {
             IntParam(S(R.string.s280), S(R.string.s281), s.stallSeconds, 1, 2..30, { S(R.string.s145, it) }) { v -> upd { it.copy(stallSeconds = v) } }
             RowDivider()
             IntParam(S(R.string.s479), S(R.string.s480), s.mixerMassG, 1, 0..500, { S(R.string.s285, it) }) { v -> upd { it.copy(mixerMassG = v) } }
+            RowDivider()
+            Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(S(R.string.s488), color = SrmColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(S(R.string.s489), color = SrmColors.Muted, fontSize = 12.sp)
+                }
+                androidx.compose.material3.Switch(checked = s.useVacuum, onCheckedChange = { v -> upd { it.copy(useVacuum = v) } })
+            }
         }
         SectionCard(S(R.string.s282), hint = S(R.string.s283)) {
             IntParam(S(R.string.s284), "", s.capA.toInt(), 50, 50..5000, { S(R.string.s285, it) }) { v -> upd { it.copy(capA = v.toFloat()) } }
