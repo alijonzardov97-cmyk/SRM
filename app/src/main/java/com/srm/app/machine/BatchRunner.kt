@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -71,6 +73,7 @@ class BatchRunner(
     private var job: Job? = null
     private val dosedNow = mutableMapOf<Node, Float>()
     @Volatile private var paused = false
+    @Volatile private var pauseSeq = 0   // растёт с каждой паузой: заметна даже пауза, снятая раньше, чем её успели увидеть
 
     private val order = listOf(Node.AUGER, Node.PUMP_A, Node.PUMP_B, Node.PUMP_C)
     private val colors = mapOf(
@@ -138,6 +141,7 @@ class BatchRunner(
 
     fun pause() {
         paused = true
+        pauseSeq++
         machine.stopAll()
         _ui.update { it.copy(paused = true) }
     }
@@ -249,7 +253,7 @@ class BatchRunner(
         val maxSp = settings().doseSpeed(node).coerceIn(10, 100)
         // калибровка снята на 100 %, на меньшей скорости подача пропорционально меньше
         val rate = (rateOf(node) * maxSp / 100f).coerceAtLeast(0.05f)
-        val t0 = now()
+        var t0 = now()
         var lastProgressAt = t0
         var lastGot = 0f
         var issued = 0
@@ -261,7 +265,9 @@ class BatchRunner(
             ensureLink()
             if (paused) {
                 machine.stopAll()
+                val pausedAt = now()
                 while (paused) delay(100)
+                t0 += now() - pausedAt   // пауза не входит в лимит времени
                 issued = 0
                 vibroOn = false
                 cycleAt = now()
@@ -339,12 +345,19 @@ class BatchRunner(
     private suspend fun vent() {
         vacGuard = false
         if (!settings().useVacuum) return   // без вакуума сбрасывать нечего
-        machine.run(Node.VALVE, 1)
+        var seq = pauseSeq - 1   // первый проход открывает клапан
         var ms = 0L
         var settled = 0L
         try {
             while (true) {
                 ensureLink()
+                if (paused || seq != pauseSeq) {
+                    while (paused) delay(100)
+                    seq = pauseSeq
+                    machine.run(Node.VALVE, 1)
+                    ms = 0L
+                    settled = 0L
+                }
                 delay(200)
                 ms += 200
                 if (ble.state.value.vacuumKpa > VAC_OK_KPA) settled += 200 else settled = 0L
@@ -361,13 +374,14 @@ class BatchRunner(
         fun reached() = if (dir < 0) ble.state.value.opt2Bottom else ble.state.value.opt1Top
         if (reached()) return
         var issued = false
-        val t0 = now()
+        var t0 = now()
         while (!reached()) {
             ensureLink()
             if (paused) {
                 machine.stopAll()
                 while (paused) delay(100)
                 issued = false
+                t0 = now()
             }
             if (!issued) {
                 machine.run(Node.LIFT, dir * 100)
@@ -422,11 +436,24 @@ class BatchRunner(
         machine.stop(Node.MIXER)
         delay(500)
         if (!ble.state.value.zeroValid) throw BatchError(S(R.string.s056))
-        ble.send(SrmProtocol.command(SrmProtocol.CMD_MIX_PARK, st.parkSpeed, 0))
-        delay(450)
-        val t0 = now()
-        while (!ble.state.value.parkDone) {
+        var send = true
+        var t0 = now()
+        var seq = pauseSeq
+        while (true) {
             ensureLink()
+            if (paused || seq != pauseSeq) {
+                while (paused) delay(100)
+                seq = pauseSeq
+                send = true   // пауза остановила плату: команду парковки надо повторить
+            }
+            if (send) {
+                ble.send(SrmProtocol.command(SrmProtocol.CMD_MIX_PARK, st.parkSpeed, 0))
+                delay(450)
+                send = false
+                t0 = now()
+                continue
+            }
+            if (ble.state.value.parkDone) break
             delay(50)
             if (now() - t0 > 40000L) throw BatchError(S(R.string.s057))
         }
@@ -442,15 +469,33 @@ class BatchRunner(
         val st = settings()
         machine.stop(Node.MIXER)
         delay(500)   // полностью остановить перед сменой направления
-        ble.send(SrmProtocol.command(SrmProtocol.CMD_MIX_TURNS, st.unscrewSpeed, st.unscrewTurns10))
-        delay(450)   // дать плате запустить задание и обновить состояние
-        val t0 = now()
-        while (!ble.state.value.turnDone) {
-            ensureLink()
-            delay(50)
-            val ms = now() - t0
-            modStage(i) { it.copy(done = (ms / 1000f).coerceAtMost(st.unscrewMs / 1000f)) }
-            if (ms > st.unscrewMs + 2000L) throw BatchError(S(R.string.s058))
+        var left10 = st.unscrewTurns10
+        var t0 = now()
+        while (left10 > 0) {
+            while (paused) delay(100)   // на паузе вращение не запускаем
+            val seq = pauseSeq
+            val startPulses = ble.state.value.fgPulses
+            ble.send(SrmProtocol.command(SrmProtocol.CMD_MIX_TURNS, st.unscrewSpeed, left10))
+            // ждём, пока плата примет задание: иначе можно увидеть «готово» от прошлой партии
+            withTimeoutOrNull(2000L) { ble.state.first { it.turnBusy || !it.turnDone } }
+                ?: throw BatchError(S(R.string.s058))
+            t0 = now()
+            var interrupted = false
+            while (!ble.state.value.turnDone) {
+                ensureLink()
+                if (paused || seq != pauseSeq) { interrupted = true; break }
+                delay(50)
+                val ms = now() - t0
+                modStage(i) { it.copy(done = (ms / 1000f).coerceAtMost(st.unscrewMs / 1000f)) }
+                // плата сама объявляет аварию через 6 с + 3 с на оборот: ждём не меньше этого
+                if (ms > maxOf(st.unscrewMs.toLong(), 6000L + left10 * 300L) + 2000L) throw BatchError(S(R.string.s058))
+            }
+            if (!interrupted) { ensureLink(); break }
+            while (paused) delay(100)
+            // после паузы докручиваем только остаток
+            val ppr = ble.state.value.fgPpr
+            val turned = if (ppr > 1f) ((ble.state.value.fgPulses - startPulses) and 0xFFFF) / ppr else 0f
+            left10 -= (turned * 10f).toInt()
         }
         delay(300)
         modStage(i) { it.copy(status = StageStatus.DONE, done = (now() - t0) / 1000f) }

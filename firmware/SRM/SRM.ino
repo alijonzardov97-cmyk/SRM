@@ -480,6 +480,9 @@ class CmdCb : public NimBLECharacteristicCallbacks {
 };
 
 static uint32_t lastCmdMs = 0;
+static uint32_t lastSetMs[10] = {0};   // когда приложение в последний раз повторило команду каждого узла
+
+static void sendState();
 
 static void handle(const Packet& p) {
     lastCmdMs = millis();
@@ -495,6 +498,7 @@ static void handle(const Packet& p) {
             turnDone = false;
             turnJob = true;
             setNode(N_MIXER, -sp);
+            sendState();   // приложение сразу видит, что задание принято
             break;
         }
         case CMD_MIX_PARK: {
@@ -539,10 +543,11 @@ static void handle(const Packet& p) {
             break;
         case CMD_SET:
             if (otaActive) break;
-            localLift = false;   // управление перешло к приложению   // во время обновления выходы заблокированы
-            if (p.node >= N_PUMP_A && p.node <= N_VALVE) setNode(p.node, p.value);
+            if (p.node == N_LIFT) localLift = false;   // управление подъёмом перешло к приложению
+            if (p.node >= N_PUMP_A && p.node <= N_VALVE) { lastSetMs[p.node] = millis(); setNode(p.node, p.value); }
             break;
         case CMD_STOP:
+            if (p.node == N_MIXER) { turnJob = false; parkJob = false; }
             if (p.node >= N_PUMP_A && p.node <= N_VALVE) stopNode(p.node);
             break;
         case CMD_STOP_ALL: stopAll(); break;
@@ -802,6 +807,11 @@ void loop() {
     for (uint8_t n = N_PUMP_A; n <= N_VALVE; n++)
         if (speedOf[n] != 0 && !(n == N_LIFT && localLift)) anyActive = true;   // подъём от кнопки не зависит от связи
     if (anyActive && millis() - lastCmdMs > WATCHDOG_MS) stopAll();
+    // каждый узел отдельно: если его команда не повторяется (например, потерялся «стоп»), он выключается сам
+    for (uint8_t n = N_PUMP_A; n <= N_VALVE; n++) {
+        if (speedOf[n] == 0 || (n == N_LIFT && localLift) || (n == N_MIXER && (turnJob || parkJob))) continue;
+        if (millis() - lastSetMs[n] > WATCHDOG_MS) stopNode(n);
+    }
 
     // 4. концевики и страховка подъёма (независимо от приложения)
     if (speedOf[N_LIFT] > 0 && optTop()) stopNode(N_LIFT);
@@ -827,10 +837,16 @@ void loop() {
         if (mixRpm >= 3) mixMoveMs = nowMs;
     }
     if (turnJob) {
-        if (fgPulses - turnStartPulses >= turnTargetPulses || nowMs - turnStartMs > MIX_TURN_TIMEOUT_MS) {
+        // заклинило или не набрали обороты за отведённое время: это авария, а не «готово»
+        uint32_t limitMs = MIX_TURN_TIMEOUT_MS + (uint32_t)(turnTargetPulses / fgPpr * MIX_TURN_PER_REV_MS);
+        if (fgPulses - turnStartPulses >= turnTargetPulses) {
             stopNode(N_MIXER);
             turnJob = false;
             turnDone = true;
+        } else if (nowMs - turnStartMs > limitMs || (MIX_STALL_DETECT && nowMs - mixMoveMs > MIX_STALL_MS)) {
+            stopNode(N_MIXER);
+            turnJob = false;
+            mixerFault = true;
         }
     } else {
         if (parkJob) {

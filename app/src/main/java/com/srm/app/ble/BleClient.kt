@@ -16,6 +16,12 @@ import android.content.Context
 import android.os.Build
 import android.os.ParcelUuid
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -52,8 +58,8 @@ class BleClient(private val context: Context) {
     val demo: StateFlow<Boolean> = _demo.asStateFlow()
     private var demoDevice: DemoDevice? = null
 
-    private var gatt: BluetoothGatt? = null
-    private var cmdChar: BluetoothGattCharacteristic? = null
+    @Volatile private var gatt: BluetoothGatt? = null
+    @Volatile private var cmdChar: BluetoothGattCharacteristic? = null
     private var otaCtrl: BluetoothGattCharacteristic? = null
     private var otaData: BluetoothGattCharacteristic? = null
     private var stateChar: BluetoothGattCharacteristic? = null
@@ -74,6 +80,23 @@ class BleClient(private val context: Context) {
 
     private val writeLock = Mutex()
     @Volatile private var pendingWrite: CompletableDeferred<Int>? = null
+
+    // Очередь команд: Android не принимает новую запись, пока не завершилась предыдущая,
+    // поэтому команды пишутся строго по одной и не теряются.
+    private val queue = ArrayDeque<ByteArray>()
+    private val queueSignal = Channel<Unit>(Channel.CONFLATED)
+    private val writer = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    init {
+        writer.launch {
+            for (u in queueSignal) {
+                while (true) {
+                    val next = synchronized(queue) { queue.removeFirstOrNull() } ?: break
+                    writeCommand(next)
+                }
+            }
+        }
+    }
 
     val bluetoothOn: Boolean get() = adapter?.isEnabled == true
 
@@ -131,7 +154,8 @@ class BleClient(private val context: Context) {
     fun disconnect() {
         if (_demo.value) { stopDemo(); return }
         stopScan()
-        runCatching { send(SrmProtocol.command(SrmProtocol.CMD_STOP_ALL)) }
+        synchronized(queue) { queue.clear() }
+        runCatching { writeNow(SrmProtocol.command(SrmProtocol.CMD_STOP_ALL)) }   // напрямую: соединение сейчас закроется
         gatt?.close()
         gatt = null
         cmdChar = null
@@ -141,13 +165,61 @@ class BleClient(private val context: Context) {
         _link.value = LinkState.IDLE
     }
 
-    /** Возвращает false, если соединения нет или запись не принята стеком. */
+    /** Ставит команду в очередь записи. false, если соединения нет. */
     fun send(bytes: ByteArray): Boolean {
         demoDevice?.let { it.handle(bytes); return true }
         if (otaBusy) return true
+        if (gatt == null || cmdChar == null || _link.value != LinkState.READY) return false
+        synchronized(queue) { enqueue(bytes) }
+        queueSignal.trySend(Unit)
+        return true
+    }
+
+    private fun enqueue(bytes: ByteArray) {
+        val cmd = bytes[0].toInt()
+        val node = bytes[1]
+        when (cmd) {
+            SrmProtocol.CMD_STOP_ALL -> {
+                // всё, что ещё не отправлено и включает что-то, отменяется; стоп идёт первым
+                queue.removeAll {
+                    val c = it[0].toInt()
+                    c == SrmProtocol.CMD_SET || c == SrmProtocol.CMD_STOP || c == SrmProtocol.CMD_PING ||
+                        c == SrmProtocol.CMD_STOP_ALL || c == SrmProtocol.CMD_MIX_PARK || c == SrmProtocol.CMD_MIX_TURNS
+                }
+                queue.addFirst(bytes)
+                return
+            }
+            SrmProtocol.CMD_STOP -> queue.removeAll { it[0].toInt() == SrmProtocol.CMD_SET && it[1] == node }
+            SrmProtocol.CMD_PING -> if (queue.isNotEmpty()) return
+            // повтор той же команды заменяет ещё не отправленную, чтобы очередь не росла
+            SrmProtocol.CMD_SET, SrmProtocol.CMD_LOCK -> {
+                val i = queue.indexOfFirst { it[0].toInt() == cmd && it[1] == node }
+                if (i >= 0) { queue[i] = bytes; return }
+            }
+        }
+        queue.addLast(bytes)
+    }
+
+    private suspend fun writeCommand(bytes: ByteArray): Unit = writeLock.withLock {
+        var tries = 0
+        while (tries < 100 && !otaBusy) {
+            tries++
+            val done = CompletableDeferred<Int>()
+            pendingWrite = done
+            if (writeNow(bytes)) {
+                withTimeoutOrNull(1000) { done.await() }
+                pendingWrite = null
+                break
+            }
+            pendingWrite = null
+            if (gatt == null) break
+            delay(10)   // стек занят (например, запрос параметров соединения)
+        }
+    }
+
+    private fun writeNow(bytes: ByteArray): Boolean {
         val g = gatt ?: return false
         val c = cmdChar ?: return false
-        if (_link.value != LinkState.READY) return false
         return if (Build.VERSION.SDK_INT >= 33) {
             g.writeCharacteristic(c, bytes, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) ==
                 android.bluetooth.BluetoothStatusCodes.SUCCESS
@@ -229,6 +301,7 @@ class BleClient(private val context: Context) {
                 otaData = null
                 otaBusy = false
                 pendingWrite?.complete(-1)
+                synchronized(queue) { queue.clear() }
                 val wasReady = _link.value == LinkState.READY
                 _link.value = LinkState.IDLE
                 if (wasReady) _linkLost.tryEmit(Unit)

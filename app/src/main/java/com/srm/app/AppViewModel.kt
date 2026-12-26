@@ -443,6 +443,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun startBatch() {
         if (_alarm.value || busy.value != null) return
+        // ручные действия с мешалкой и узлами мешали бы партии
+        if (_fgCalStage.value == 1 || _fgCalStage.value == 3 || _mixTestRunning.value || tester.busy) { warn(); return }
+        if (_fgCalStage.value != 0) fgCalCancel()
         _paddleInCup.value = false
         runner.start(selected)
         _screen.value = Screen.Dosing
@@ -518,6 +521,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun emergencyStop() {
         tester.cancel()
+        if (calibrator.ui.value.node != null) calibrator.cancel()
+        if (_fgCalStage.value == 1 || _fgCalStage.value == 3) fgCalCancel()
+        mixTestStop()
         if (service.isActive) service.stop()
         if (runner.isActive) runner.stop()
         machine.stopAll()

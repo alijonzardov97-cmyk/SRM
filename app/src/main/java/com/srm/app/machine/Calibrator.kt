@@ -49,6 +49,7 @@ class Calibrator(
                     _ui.update { it.copy(secondsLeft = left) }
                     if (ble.link.value != LinkState.READY) throw IllegalStateException(S(R.string.s060))
                     delay(1000)
+                    if (machine.active.value[node] == null) throw IllegalStateException(S(R.string.s001))   // узел остановили: результат неверен
                 }
                 machine.stop(node)
                 delay(2000)
