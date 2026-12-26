@@ -418,9 +418,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun fgCalApply() {
-        if (_fgCalStage.value != 2 || calPulses <= 0) { _fgCal.value = S(R.string.s017); return }
-        val ppr = calPulses / FG_CAL_REVS.toFloat()
+    fun fgCalApply(revs: Int) {
+        if (_fgCalStage.value != 2 || calPulses <= 0 || revs <= 0) { _fgCal.value = S(R.string.s017); return }
+        val ppr = calPulses / revs.toFloat()
         val v = Math.round(ppr * 100f)
         if (v !in 1000..32000) { _fgCal.value = S(R.string.s018, "%.2f".format(ppr)); return }
         ble.send(com.srm.app.ble.SrmProtocol.command(com.srm.app.ble.SrmProtocol.CMD_FG_CAL2, 0, v))

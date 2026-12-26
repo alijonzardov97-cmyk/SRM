@@ -156,13 +156,19 @@ fun CalibScreen(vm: AppViewModel) {
             Text(S(R.string.s163), color = SrmColors.Muted, fontSize = 12.sp)
             if (cal.isNotEmpty()) Text(cal, color = SrmColors.Text, fontSize = 14.sp)
             val fgStage by vm.fgCalStage.collectAsState()
+            var revs by remember { mutableStateOf("20") }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 when (fgStage) {
                     0 -> OutlinedButton(onClick = { vm.fgCalStart() }, enabled = fgReady) { Text(S(R.string.s493), color = SrmColors.Text) }
                     1 -> OutlinedButton(onClick = { vm.fgCalCancel() }) { Text(S(R.string.s148), color = SrmColors.Text) }
                     else -> {
                         OutlinedButton(onClick = { vm.fgCalJog() }, enabled = fgStage == 2) { Text(S(R.string.s494), color = SrmColors.Text) }
-                        Button(onClick = { vm.fgCalApply() }, enabled = fgStage == 2,
+                        androidx.compose.material3.OutlinedTextField(
+                            revs, { revs = it.filter { c -> c.isDigit() }.take(3) }, label = { Text(S(R.string.s165), maxLines = 1, softWrap = false) }, singleLine = true,
+                            modifier = Modifier.weight(1f),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                        )
+                        Button(onClick = { vm.fgCalApply(revs.toIntOrNull() ?: 0) }, enabled = fgStage == 2 && (revs.toIntOrNull() ?: 0) > 0,
                             colors = ButtonDefaults.buttonColors(SrmColors.Accent, SrmColors.Ink)) { Text(S(R.string.s496), fontWeight = FontWeight.Bold) }
                         TextButton(onClick = { vm.fgCalCancel() }) { Text(S(R.string.s148), color = SrmColors.Muted) }
                     }

@@ -99,6 +99,7 @@ fun WizardScreen(vm: AppViewModel) {
     var startedAt by remember { mutableLongStateOf(0L) }
     var prevRate by remember { mutableStateOf<Float?>(null) }
     var revs by remember { mutableStateOf("") }
+    LaunchedEffect(fgStage) { if (fgStage == 2 && revs.isEmpty()) revs = "20" }
     var knownG by remember { mutableStateOf("100") }
     // вес считается стабильным, если не менялся больше чем на 0,2 г в течение 1,5 с
     var refW by remember { mutableFloatStateOf(0f) }
@@ -266,8 +267,8 @@ fun WizardScreen(vm: AppViewModel) {
                         Kind.FG -> {
                             val fgDone = (marks["fg"] ?: 0L) >= startedAt && startedAt > 0L
                             if (fgDone) PrimaryButton(S(R.string.s407)) { next() }
-                            else PrimaryButton(S(R.string.s496), enabled = canStart && !demo && !alarm && fgStage == 2) {
-                                vm.fgCalApply()
+                            else PrimaryButton(S(R.string.s496), enabled = canStart && !demo && !alarm && fgStage == 2 && (revs.toIntOrNull() ?: 0) > 0) {
+                                vm.fgCalApply(revs.toIntOrNull() ?: 0)
                             }
                         }
                     }
@@ -376,6 +377,10 @@ private fun StepBody(
                         1 -> OutlinedButton(onClick = onStopFg) { Text(S(R.string.s148), color = SrmColors.Text) }
                         else -> OutlinedButton(onClick = onJogFg, enabled = fgStage == 2) { Text(S(R.string.s494), color = SrmColors.Text) }
                     }
+                    if (fgStage >= 2) OutlinedTextField(
+                        revs, onRevs, label = { Text(S(R.string.s165)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    )
                     if (fgText.isNotEmpty()) Text(fgText, color = if (fgDone) SrmColors.Ok else SrmColors.Text, fontSize = 13.sp, textAlign = TextAlign.Center)
                 }
             }

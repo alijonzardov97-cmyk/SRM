@@ -15,7 +15,7 @@
     <string name="s013">Étalonnage en cours</string>
     <string name="s014">Le mélangeur ne tourne qu\'en bas : descendez-le jusqu\'à la fin de course basse (bouton « bas » de l\'appareil)</string>
     <string name="s015">Le mélangeur tourne 10 s, comptez les tours de l\'arbre de sortie…</string>
-    <string name="s016">Impulsions : %1$s. Appuyez sur « Un peu plus loin » jusqu\'à ce que le repère de l\'arbre coïncide avec celui du corps, puis sur « Repère aligné »</string>
+    <string name="s016">Impulsions : %1$s. Appuyez sur « Un peu plus loin » jusqu\'à ce que le repère de l\'arbre coïncide avec celui du corps. Saisissez le nombre de tours complets du mélangeur (20 par défaut, ce peut être plus ou moins), puis appuyez sur « Repère aligné »</string>
     <string name="s017">Lancez d\'abord « Démarrer » et alignez le repère</string>
     <string name="s018">Valeur étrange (%1$s). Vérifiez le nombre de tours</string>
     <string name="s019">Enregistré : %1$s impulsions par tour. La position zéro a été réinitialisée : définissez-la avec les boutons de l\'appareil</string>
@@ -433,7 +433,7 @@
     <string name="s431">Étalonnage non terminé</string>
     <string name="s432">Gobelet vide sur la balance, le tuyau de ce module dans son réservoir. Le module fonctionne %1$s s et l\'appli calcule les grammes par seconde.</string>
     <string name="s433">Actuellement %1$s g/s</string>
-    <string name="s434">Alignez les repères de l\'arbre et du corps. Descendez le mélangeur avec le bouton « bas » de l\'appareil et appuyez sur « Démarrer » : il fait 20 tours seul et s\'arrête juste avant le repère. Appuyez sur « Un peu plus loin » jusqu\'à ce que les repères coïncident, puis sur « Repère aligné ». Vous pouvez passer cette étape : la carte garde l\'ancienne valeur.</string>
+    <string name="s434">Alignez les repères de l\'arbre et du corps. Descendez le mélangeur avec le bouton « bas » de l\'appareil et appuyez sur « Démarrer » : il fait environ 20 tours et s\'arrête juste avant le repère. Comptez les tours. Appuyez sur « Un peu plus loin » jusqu\'à l\'alignement, saisissez le nombre de tours et appuyez sur « Repère aligné ». Vous pouvez passer cette étape : la carte garde l\'ancienne valeur.</string>
     <string name="s435">Pas encore de versions du firmware sur GitHub</string>
     <string name="s436">erreur réseau</string>
     <string name="s437">Pas de connexion à GitHub : %1$s</string>
