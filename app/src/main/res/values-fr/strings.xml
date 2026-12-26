@@ -500,4 +500,7 @@
     <string name="s496">Repère aligné</string>
     <string name="s497">Impulsions parasites rejetées pendant le passage : %1$d</string>
     <string name="s498">Vitesse d\'étalonnage, %</string>
+    <string name="s499">Vitesse de la pompe au dosage</string>
+    <string name="s500">Vitesse de retrait</string>
+    <string name="s501">Reprise du résidu du tuyau après le dosage</string>
 </resources>

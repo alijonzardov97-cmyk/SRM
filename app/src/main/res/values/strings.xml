@@ -500,4 +500,7 @@
     <string name="s496">Метка совпала</string>
     <string name="s497">Помех отсеяно за прогон: %1$d</string>
     <string name="s498">Скорость калибровки, %</string>
+    <string name="s499">Скорость насоса при дозировке</string>
+    <string name="s500">Скорость обратного хода</string>
+    <string name="s501">Откачка остатка из трубки после дозировки</string>
 </resources>

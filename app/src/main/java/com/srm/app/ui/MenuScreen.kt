@@ -192,6 +192,14 @@ fun ProcessScreen(vm: AppViewModel) {
             IntParam(S(R.string.s275), S(R.string.s276), s.unscrewMs, 500, 1000..10000, { fmt1(it / 1000f) + S(R.string.s270) }) { v -> upd { it.copy(unscrewMs = v) } }
         }
         SectionCard(S(R.string.s277)) {
+            IntParam(S(R.string.s499), S(R.string.s065), s.speedA, 5, 20..100, { "${it} %" }) { v -> upd { it.copy(speedA = v) } }
+            RowDivider()
+            IntParam(S(R.string.s499), S(R.string.s066), s.speedB, 5, 20..100, { "${it} %" }) { v -> upd { it.copy(speedB = v) } }
+            RowDivider()
+            IntParam(S(R.string.s499), S(R.string.s067), s.speedC, 5, 20..100, { "${it} %" }) { v -> upd { it.copy(speedC = v) } }
+            RowDivider()
+            IntParam(S(R.string.s500), S(R.string.s501), s.retractSpeed, 5, 20..100, { "${it} %" }) { v -> upd { it.copy(retractSpeed = v) } }
+            RowDivider()
             IntParam(S(R.string.s278), S(R.string.s279), s.slowPercent, 5, 10..100, { "${it} %" }) { v -> upd { it.copy(slowPercent = v) } }
             RowDivider()
             IntParam(S(R.string.s280), S(R.string.s281), s.stallSeconds, 1, 2..30, { S(R.string.s145, it) }) { v -> upd { it.copy(stallSeconds = v) } }

@@ -500,4 +500,7 @@
     <string name="s496">Mark aligned</string>
     <string name="s497">Interference pulses rejected during the run: %1$d</string>
     <string name="s498">Calibration speed, %</string>
+    <string name="s499">Pump speed while dosing</string>
+    <string name="s500">Retract speed</string>
+    <string name="s501">Pulling the residue back from the tube after dosing</string>
 </resources>

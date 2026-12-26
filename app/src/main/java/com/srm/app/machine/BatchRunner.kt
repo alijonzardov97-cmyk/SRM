@@ -246,7 +246,9 @@ class BatchRunner(
 
     private suspend fun dose(i: Int, node: Node, target: Float, dosed: MutableMap<Node, Float>) {
         val w0 = weight()
-        val rate = rateOf(node).coerceAtLeast(0.05f)
+        val maxSp = settings().doseSpeed(node).coerceIn(10, 100)
+        // калибровка снята на 100 %, на меньшей скорости подача пропорционально меньше
+        val rate = (rateOf(node) * maxSp / 100f).coerceAtLeast(0.05f)
         val t0 = now()
         var lastProgressAt = t0
         var lastGot = 0f
@@ -279,8 +281,8 @@ class BatchRunner(
             if (got >= target - 0.15f) break
             if (got > stock(node) + 0.5f) throw BatchError(S(R.string.s052, componentName(node)))
             val remaining = target - got
-            var speed = if (remaining < rate * 1.2f + 0.4f) settings().slowPercent else 100
-            if (isAuger && speed == 100) {
+            var speed = if (remaining < rate * 1.2f + 0.4f) settings().slowPercent.coerceAtMost(maxSp) else maxSp
+            if (isAuger && speed == maxSp) {
                 // плавный старт: 20 % -> 100 % за AUGER_RAMP_MS ступеньками по 10 %
                 val k = ((now() - cycleAt).coerceAtLeast(0L).toFloat() / AUGER_RAMP_MS).coerceAtMost(1f)
                 speed = (((AUGER_START_PCT + (100 - AUGER_START_PCT) * k) / 10f).toInt() * 10).coerceIn(AUGER_START_PCT, 100)
@@ -322,7 +324,7 @@ class BatchRunner(
                     issued = false
                 }
                 if (!issued) {
-                    machine.run(node, -100)
+                    machine.run(node, -settings().retractSpeed.coerceIn(10, 100))
                     issued = true
                 }
                 delay(100)

@@ -65,7 +65,7 @@ fun estimateMinutes(r: Recipe, calib: Map<Node, CalibEntry>, s: Settings): Int {
     for (n in DOSE_ORDER) {
         val g = r.grams(n)
         if (g <= 0.001f) continue
-        val rate = calib[n]?.gramsPerSec ?: defaultRate(n)
+        val rate = (calib[n]?.gramsPerSec ?: defaultRate(n)) * s.doseSpeed(n) / 100f
         sec += g / rate * 1.15f + 1f + s.retractMs(n) / 1000f
     }
     sec += s.mixSeconds + 40f // перемешивание, спуск и подъём

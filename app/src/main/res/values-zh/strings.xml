@@ -500,4 +500,7 @@
     <string name="s496">标记已对齐</string>
     <string name="s497">本次运行滤除的干扰脉冲：%1$d</string>
     <string name="s498">校准速度，%</string>
+    <string name="s499">加料时泵速</string>
+    <string name="s500">回抽速度</string>
+    <string name="s501">加料后把管内残液抽回</string>
 </resources>

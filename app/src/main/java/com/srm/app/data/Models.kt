@@ -76,6 +76,10 @@ data class Settings(
     val startSeconds: Int = 5,          // сколько секунд внизу мешалка вращается на малых оборотах, потом рабочие
     val mixSpeed: Int = 80,
     val slowPercent: Int = 35,
+    val speedA: Int = 100,              // максимальная скорость насоса A при дозировке, %
+    val speedB: Int = 100,
+    val speedC: Int = 100,
+    val retractSpeed: Int = 100,        // скорость обратного хода насосов после дозировки, %
     val stallSeconds: Int = 6,
     val sound: Boolean = true,
     val retractA: Int = 20,             // откачка остатка из трубки после дозировки, десятые доли секунды (20 = 2,0 с); 0 = выключена
@@ -91,6 +95,14 @@ data class Settings(
         Node.PUMP_C -> retractC
         else -> 0
     } * 100L
+
+    /** Максимальная скорость при дозировке, %: у насосов настраивается, у шнека всегда 100. */
+    fun doseSpeed(node: Node): Int = when (node) {
+        Node.PUMP_A -> speedA
+        Node.PUMP_B -> speedB
+        Node.PUMP_C -> speedC
+        else -> 100
+    }
 
     fun capacity(node: Node): Float = when (node) {
         Node.PUMP_A -> capA
