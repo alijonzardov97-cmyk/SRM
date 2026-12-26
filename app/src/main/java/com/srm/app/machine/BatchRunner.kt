@@ -289,7 +289,7 @@ class BatchRunner(
             val remaining = target - got
             var speed = if (remaining < rate * 1.2f + 0.4f) settings().slowPercent.coerceAtMost(maxSp) else maxSp
             if (isAuger && speed == maxSp) {
-                // плавный старт: 20 % -> 100 % за AUGER_RAMP_MS ступеньками по 10 %
+                // плавный старт: AUGER_START_PCT -> 100 % за AUGER_RAMP_MS ступеньками по 10 %
                 val k = ((now() - cycleAt).coerceAtLeast(0L).toFloat() / AUGER_RAMP_MS).coerceAtMost(1f)
                 speed = (((AUGER_START_PCT + (100 - AUGER_START_PCT) * k) / 10f).toInt() * 10).coerceIn(AUGER_START_PCT, 100)
             }
@@ -509,6 +509,6 @@ class BatchRunner(
         const val VIBRO_ON_MS = 3000L      // вибро при подаче основы: работает
         const val VIBRO_OFF_MS = 1000L     // вибро при подаче основы: отдых
         const val AUGER_RAMP_MS = 3000L    // плавный разгон шнека
-        const val AUGER_START_PCT = 20     // начальная скорость шнека
+        const val AUGER_START_PCT = 40     // начальная скорость шнека
     }
 }

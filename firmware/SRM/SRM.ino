@@ -302,7 +302,7 @@ static bool mixCw = false;
 static bool localLift = false;      // подъём запущен кнопкой на приборе, а не по BLE
 static uint32_t lockUntil = 0;      // сенсорные кнопки заблокированы приложением до этого момента
 static bool otaActive = false;   // идёт обновление прошивки: выходы заблокированы
-// Насосы: ШИМ с торможением в паузах (один вход постоянно включён, второй инвертированный) —
+// Насосы и шнек: ШИМ с торможением в паузах (один вход постоянно включён, второй инвертированный) —
 // на малой скорости у мотора больше момента, чем при свободном выбеге. value −100..100 %
 static void pumpPwm(const MotorCh& m, int value) {
     int v = constrain(value, -100, 100);
@@ -312,12 +312,12 @@ static void pumpPwm(const MotorCh& m, int value) {
     else { pcaChannel(m.in1, 0); pcaChannel(m.in2, 0); }
 }
 
-// стартовый толчок насоса: сначала PUMP_KICK_MS на полной мощности, потом заданная скорость
-static const MotorCh* const PUMP_CH[3] = {&CH_PUMP_A, &CH_PUMP_B, &CH_PUMP_C};
-static const int PUMP_DIR[3] = {DIR_PUMP_A, DIR_PUMP_B, DIR_PUMP_C};
-static int pumpTarget[3] = {0, 0, 0};
-static uint32_t pumpKickMs[3] = {0, 0, 0};
-static bool pumpKick[3] = {false, false, false};
+// стартовый толчок насоса и шнека (индекс 3): сначала PUMP_KICK_MS на полной мощности, потом заданная скорость
+static const MotorCh* const PUMP_CH[4] = {&CH_PUMP_A, &CH_PUMP_B, &CH_PUMP_C, &CH_AUGER};
+static const int PUMP_DIR[4] = {DIR_PUMP_A, DIR_PUMP_B, DIR_PUMP_C, DIR_AUGER};
+static int pumpTarget[4] = {0, 0, 0, 0};
+static uint32_t pumpKickMs[4] = {0, 0, 0, 0};
+static bool pumpKick[4] = {false, false, false, false};
 
 static void setPump(int i, int v) {
     v = constrain(v, -100, 100);
@@ -329,7 +329,7 @@ static void setPump(int i, int v) {
 }
 
 static void pumpKickPoll() {
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 4; i++) {
         if (!pumpKick[i] || millis() - pumpKickMs[i] < PUMP_KICK_MS) continue;
         pumpKick[i] = false;
         pumpPwm(*PUMP_CH[i], pumpTarget[i] * PUMP_DIR[i]);
@@ -359,7 +359,7 @@ static void stopNode(uint8_t n) {
         case N_PUMP_A: setPump(0, 0); break;
         case N_PUMP_B: setPump(1, 0); break;
         case N_PUMP_C: setPump(2, 0); break;
-        case N_AUGER:  motor(CH_AUGER, 0); break;
+        case N_AUGER:  setPump(3, 0); break;
         case N_LIFT:   motor(CH_LIFT, 0); break;
         case N_MIXER:  ledcPercent(LEDC_MIX, 0); break;
         case N_VIBRO:  ledcPercent(LEDC_VIB, 0); digitalWrite(PIN_VIB_EN, LOW); break;
@@ -381,7 +381,7 @@ static void setNode(uint8_t n, int v) {
         case N_PUMP_A: speedOf[n] = v; setPump(0, v); break;
         case N_PUMP_B: speedOf[n] = v; setPump(1, v); break;
         case N_PUMP_C: speedOf[n] = v; setPump(2, v); break;
-        case N_AUGER:  speedOf[n] = v; motor(CH_AUGER, v * DIR_AUGER); break;
+        case N_AUGER:  speedOf[n] = v; setPump(3, v); break;
         case N_LIFT: {
             int dir = v > 0 ? 1 : (v < 0 ? -1 : 0);
             if ((dir > 0 && optTop()) || (dir < 0 && optBottom())) dir = 0;  // уже на концевике
