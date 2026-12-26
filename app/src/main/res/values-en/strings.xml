@@ -498,4 +498,6 @@
     <string name="s494">A bit further</string>
     <string name="s495">The mixer makes %1$d revolutions at minimum speed. Before starting, the marks on the shaft and the body must line up.</string>
     <string name="s496">Mark aligned</string>
+    <string name="s497">Interference pulses rejected during the run: %1$d</string>
+    <string name="s498">Calibration speed, %</string>
 </resources>

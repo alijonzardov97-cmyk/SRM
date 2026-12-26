@@ -498,4 +498,6 @@
     <string name="s494">Un peu plus loin</string>
     <string name="s495">Le mélangeur fait %1$d tours à vitesse minimale. Avant le départ, les repères de l\'arbre et du corps doivent coïncider.</string>
     <string name="s496">Repère aligné</string>
+    <string name="s497">Impulsions parasites rejetées pendant le passage : %1$d</string>
+    <string name="s498">Vitesse d\'étalonnage, %</string>
 </resources>

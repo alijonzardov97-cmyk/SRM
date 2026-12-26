@@ -498,4 +498,6 @@
     <string name="s494">Ein Stück weiter</string>
     <string name="s495">Der Rührer macht %1$d Umdrehungen mit minimaler Drehzahl. Vor dem Start müssen die Markierungen an Welle und Gehäuse übereinstimmen.</string>
     <string name="s496">Markierung steht</string>
+    <string name="s497">Während des Laufs verworfene Störimpulse: %1$d</string>
+    <string name="s498">Kalibriergeschwindigkeit, %</string>
 </resources>

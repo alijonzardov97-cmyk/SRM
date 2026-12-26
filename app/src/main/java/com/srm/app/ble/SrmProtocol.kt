@@ -57,6 +57,7 @@ object SrmProtocol {
         val pcaFails = if (i2c) b.get().toInt() and 0xFF else 0
         val i2cAddr = if (i2c) b.get().toInt() and 0xFF else 0
         val ppr100 = if (data.size >= 31) b.short.toInt() and 0xFFFF else 0
+        val fgRej = if (data.size >= 33) b.short.toInt() and 0xFFFF else 0
         return DeviceState(
             opt1Top = flags and 1 != 0,
             opt2Bottom = flags and 2 != 0,
@@ -78,6 +79,7 @@ object SrmProtocol {
             parkDone = flags2 and 4 != 0,
             atZero = flags2 and 8 != 0,
             fgPpr = if (ppr100 > 0) ppr100 / 100f else ppr / 10f,
+            fgRejected = fgRej,
             hxDebug = dbg,
             hxRaw = rawHx,
             hxNoiseG = p2p / 100f,
@@ -109,6 +111,7 @@ data class DeviceState(
     val parkBusy: Boolean = false,
     val parkDone: Boolean = false,
     val atZero: Boolean = false,    // мешалка в нулевом угле с допуском (fw ≥ 32)
+    val fgRejected: Int = 0,        // сколько импульсов FG плата отсеяла как помехи (мод. 65536)
     val fgPpr: Float = 0f,          // импульсов FG на оборот выходного вала, из платы
     val hxDebug: Boolean = false,   // плата прислала сырое значение HX711 и шум (fw ≥ 17)
     val hxRaw: Int = 0,             // сырое значение HX711, счёты

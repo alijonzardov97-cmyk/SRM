@@ -359,6 +359,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _fgCalStage = MutableStateFlow(0)
     val fgCalStage: StateFlow<Int> = _fgCalStage.asStateFlow()
     private var fgCalS0 = 0
+    private var fgCalRej0 = 0
+    val fgCalSpeed = MutableStateFlow(5)   // скорость вращения при калибровке FG, %
     private var fgCalJob: kotlinx.coroutines.Job? = null
 
     private fun fgCalPulses() = (ble.state.value.fgPulses - fgCalS0) and 0xFFFF
@@ -371,11 +373,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         fgCalJob = viewModelScope.launch {
-            val speed = 5   // прошивка растягивает 1…100 % на 40…100 % ШИМ: 5 % это примерно 43 % ШИМ, самый медленный уверенный ход
+            val speed = fgCalSpeed.value.coerceIn(5, 50)   // прошивка растягивает 1…100 % на 40…100 % ШИМ: 5 % это примерно 43 % ШИМ, самый медленный уверенный ход
             val ppr = ble.state.value.fgPpr.takeIf { it > 1f } ?: 60f
             // останавливаемся чуть не доходя до метки: дальше только шажки вперёд
-            val target = Math.round(FG_CAL_REVS * ppr) - 4
+            val target = Math.round(FG_CAL_REVS * ppr) - (4 + (speed - 5) / 2)   // на большей скорости выбег больше
             fgCalS0 = ble.state.value.fgPulses   // мотор стоит, значение точное
+            fgCalRej0 = ble.state.value.fgRejected
             calPulses = 0
             _fgCalStage.value = 1
             _fgCal.value = S(R.string.s495, FG_CAL_REVS)
@@ -393,7 +396,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             kotlinx.coroutines.delay(1500)   // дать провернуться по инерции
             calPulses = fgCalPulses()
             _fgCalStage.value = 2
-            _fgCal.value = S(R.string.s016, calPulses)
+            _fgCal.value = S(R.string.s016, calPulses) + "\n" + S(R.string.s497, (ble.state.value.fgRejected - fgCalRej0) and 0xFFFF)
             if (_settings.value.sound) sounds.done()
         }
     }
@@ -414,7 +417,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             kotlinx.coroutines.delay(700)
             calPulses = fgCalPulses()
             _fgCalStage.value = 2
-            _fgCal.value = S(R.string.s016, calPulses)
+            _fgCal.value = S(R.string.s016, calPulses) + "\n" + S(R.string.s497, (ble.state.value.fgRejected - fgCalRej0) and 0xFFFF)
         }
     }
 

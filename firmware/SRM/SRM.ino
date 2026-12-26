@@ -266,9 +266,17 @@ static float parkCoast = PARK_COAST_PULSES;   // сколько импульсо
 static int32_t parkStopAngle = 0;
 static bool parkMeasure = false;
 static int parkSp = 15;
+static volatile uint32_t fgRejected = 0;    // сколько импульсов FG отсеяно как помехи
+static volatile uint32_t fgPrevUs = 0;      // интервал между двумя последними принятыми импульсами
 static void IRAM_ATTR fgIsr() {
     uint32_t t = micros();
-    if (t - fgLastUs >= FG_MIN_US) { fgPulses++; mixAngleP += mixDirSign; fgLastUs = t; }
+    uint32_t dt = t - fgLastUs;
+    if (dt < FG_MIN_US) { fgRejected++; return; }                                    // слишком часто для этого мотора
+    // при установившейся скорости импульс, пришедший намного раньше ожидаемого, это помеха (при разгоне интервалы длинные, фильтр не работает)
+    if (fgPrevUs != 0 && fgPrevUs < FG_RATIO_MAX_PREV_US && dt < fgPrevUs * FG_RATIO_PCT / 100) { fgRejected++; return; }
+    fgPulses++; mixAngleP += mixDirSign;
+    fgPrevUs = dt > FG_IDLE_US ? 0 : dt;                                             // после остановки история сбрасывается
+    fgLastUs = t;
 }
 // угол внутри оборота, в импульсах 0…fgPpr
 static float angleInTurn() {
@@ -527,7 +535,7 @@ static void handle(const Packet& p) {
 
 static void sendState() {
     if (!connected || !stateChar) return;
-    uint8_t b[31] = {0};
+    uint8_t b[33] = {0};
     b[0] = 1;
     b[1] = (optTop() ? 1 : 0) | (optBottom() ? 2 : 0) | (valveOpen ? 4 : 0) | (error ? 8 : 0) | (turnJob ? 16 : 0) | (turnDone ? 32 : 0) | (mixerFault ? 64 : 0) | (liftFault ? 128 : 0);
     int16_t vac = (int16_t)lroundf(vacuumKpa * 10.0f);
@@ -553,6 +561,8 @@ static void sendState() {
     b[28] = pcaOk ? pcaAddr : i2cFound;                                                     // адрес, который откликается на шине
     uint16_t pprX100 = (uint16_t)lroundf(fgPpr * 100.0f);
     b[29] = pprX100 & 0xFF; b[30] = (pprX100 >> 8) & 0xFF;                               // импульсов на оборот ×100
+    uint16_t rej = (uint16_t)(fgRejected & 0xFFFF);
+    b[31] = rej & 0xFF; b[32] = (rej >> 8) & 0xFF;                                         // отсеяно помех FG с включения (мод. 65536)
     stateChar->setValue(b, sizeof(b));
     stateChar->notify();
 }

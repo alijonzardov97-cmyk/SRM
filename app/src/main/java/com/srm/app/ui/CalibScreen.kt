@@ -156,6 +156,8 @@ fun CalibScreen(vm: AppViewModel) {
             Text(S(R.string.s163), color = SrmColors.Muted, fontSize = 12.sp)
             if (cal.isNotEmpty()) Text(cal, color = SrmColors.Text, fontSize = 14.sp)
             val fgStage by vm.fgCalStage.collectAsState()
+            val fgSpd by vm.fgCalSpeed.collectAsState()
+            if (fgStage == 0) Stepper(S(R.string.s498), fgSpd, 5, 5..50) { v -> vm.fgCalSpeed.value = v }
             var revs by remember { mutableStateOf("20") }
             if (fgStage >= 2) androidx.compose.material3.OutlinedTextField(
                 revs, { revs = it.filter { c -> c.isDigit() }.take(3) }, label = { Text(S(R.string.s165), maxLines = 1, softWrap = false) }, singleLine = true,
