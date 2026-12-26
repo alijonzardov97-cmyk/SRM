@@ -110,13 +110,24 @@ fun CalibScreen(vm: AppViewModel) {
         busyReason?.takeIf { !busy }?.let { Text(S(R.string.s134, it), color = SrmColors.Danger, fontSize = 13.sp) }
         if (link != LinkState.READY) Text(S(R.string.s135), color = SrmColors.Muted, fontSize = 13.sp)
 
+        val scaleMissing = listOf("tare", "scale").count { marks[it] == null }
+        SectionCard(S(R.string.s077), chip = { if (scaleMissing > 0) StatusChip(S(R.string.s138, scaleMissing), false) else StatusChip(S(R.string.s094), true) }) {
+            CalibLine(S(R.string.s149), S(R.string.s150, fmtG(st.weightG), markText(marks["tare"])), S(R.string.s151), ready && !busy, marks["tare"] == null) { vm.tareScale() }
+            RowDivider()
+            CalibLine(S(R.string.s152), S(R.string.s153, markText(marks["scale"])), S(R.string.s115), ready && !busy, marks["scale"] == null) { vm.calibrateScale(100) }
+        }
+
+        SectionCard(S(R.string.s509), chip = { if (marks["vac"] == null) StatusChip(S(R.string.s138, 1), false) else StatusChip(S(R.string.s094), true) }) {
+            CalibLine(S(R.string.s155), S(R.string.s156, fmt1(st.vacuumKpa), markText(marks["vac"])), S(R.string.s157), ready && !busy, marks["vac"] == null) { vm.zeroVacuum() }
+        }
+
         val pumpsMissing = CALIBRATED_NODES.count { calib[it] == null }
         SectionCard(
             S(R.string.s136),
             hint = S(R.string.s137, com.srm.app.machine.Calibrator.RUN_SECONDS),
             chip = { if (pumpsMissing > 0) StatusChip(S(R.string.s138, pumpsMissing), false) else StatusChip(S(R.string.s094), true) },
         ) {
-            CALIBRATED_NODES.forEachIndexed { i, n ->
+            listOf(Node.AUGER, Node.PUMP_A, Node.PUMP_B, Node.PUMP_C).forEachIndexed { i, n ->  // порядок как в мастере
                 val e = calib[n]
                 val title = when (n) {
                     Node.PUMP_A -> S(R.string.s139)
@@ -134,17 +145,7 @@ fun CalibScreen(vm: AppViewModel) {
             cui.message?.let { Text(it, color = SrmColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
         }
 
-        val scaleMissing = listOf("tare", "scale").count { marks[it] == null }
-        SectionCard(S(R.string.s077), chip = { if (scaleMissing > 0) StatusChip(S(R.string.s138, scaleMissing), false) else StatusChip(S(R.string.s094), true) }) {
-            CalibLine(S(R.string.s149), S(R.string.s150, fmtG(st.weightG), markText(marks["tare"])), S(R.string.s151), ready && !busy, marks["tare"] == null) { vm.tareScale() }
-            RowDivider()
-            CalibLine(S(R.string.s152), S(R.string.s153, markText(marks["scale"])), S(R.string.s115), ready && !busy, marks["scale"] == null) { vm.calibrateScale(100) }
-        }
-
-        val vmMissing = listOf("vac", "fg").count { marks[it] == null }
-        SectionCard(S(R.string.s154), chip = { if (vmMissing > 0) StatusChip(S(R.string.s138, vmMissing), false) else StatusChip(S(R.string.s094), true) }) {
-            CalibLine(S(R.string.s155), S(R.string.s156, fmt1(st.vacuumKpa), markText(marks["vac"])), S(R.string.s157), ready && !busy, marks["vac"] == null) { vm.zeroVacuum() }
-            RowDivider()
+        SectionCard(S(R.string.s510), chip = { if (marks["fg"] == null) StatusChip(S(R.string.s138, 1), false) else StatusChip(S(R.string.s094), true) }) {
             val cal by vm.fgCal.collectAsState()
             val fgReady = link == LinkState.READY && !demo && busyReason == null && !alarm
             Text(S(R.string.s158), color = SrmColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -176,20 +177,6 @@ fun CalibScreen(vm: AppViewModel) {
                 }
             }
             if (fgStage >= 2) TextButton(onClick = { vm.fgCalCancel() }, modifier = Modifier.fillMaxWidth()) { Text(S(R.string.s148), color = SrmColors.Muted) }
-            RowDivider()
-            val mixMsg by vm.mixTest.collectAsState()
-            val mixRun by vm.mixTestRunning.collectAsState()
-            Text(S(R.string.s463), color = SrmColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Text(S(R.string.s468), color = SrmColors.Muted, fontSize = 12.sp)
-            var mixPct by remember { mutableStateOf(20) }
-            Stepper(S(R.string.s470), mixPct, 5, 5..100) { v -> mixPct = v }
-            if (mixMsg.isNotEmpty()) Text(mixMsg, color = SrmColors.Text, fontSize = 14.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { vm.mixTestStart(false, mixPct) }, enabled = fgReady && !mixRun) { Text(S(R.string.s464), color = SrmColors.Text) }
-                OutlinedButton(onClick = { vm.mixTestStart(true, mixPct) }, enabled = fgReady && !mixRun) { Text(S(R.string.s465), color = SrmColors.Text) }
-                Button(onClick = { vm.mixTestStop() }, enabled = mixRun,
-                    colors = ButtonDefaults.buttonColors(SrmColors.Accent, SrmColors.Ink)) { Text(S(R.string.s469), fontWeight = FontWeight.Bold) }
-            }
             RowDivider()
             CalibLine(S(R.string.s167), S(R.string.s168), S(R.string.s169), fgReady && st.zeroValid, false) { vm.parkTest() }
             Stepper(S(R.string.s170), s.parkSpeed, 5, 5..40) { v -> vm.updateSettings { it.copy(parkSpeed = v) } }

@@ -253,7 +253,7 @@
     <string name="s251">正在校验并切换……</string>
     <string name="s252">完成：主板正在重启，请重新连接</string>
     <string name="s253">按批次阶段</string>
-    <string name="s254">1 · 搅拌</string>
+    <string name="s254">2 · 搅拌</string>
     <string name="s255">第一次搅拌</string>
     <string name="s256">杯中为基料、A 和 B</string>
     <string name="s257">下降时低速</string>
@@ -262,12 +262,12 @@
     <string name="s260">之后切换到工作转速</string>
     <string name="s261">工作转速</string>
     <string name="s262">混合时搅拌器的速度</string>
-    <string name="s263">2 · 组分 C</string>
+    <string name="s263">3 · 组分 C</string>
     <string name="s264">仅当配方含 C 时</string>
     <string name="s265">搅拌器在顶部</string>
     <string name="s266">第二次搅拌</string>
     <string name="s267">加入 C 之后</string>
-    <string name="s268">3 · 管内回抽</string>
+    <string name="s268">管内回抽</string>
     <string name="s269">配料后泵反向运转，管内液体回到容器，不会滴入杯中。设为 0 则关闭回抽。</string>
     <string name="s270">" 秒"</string>
     <string name="s271">4 · 拧下搅拌器</string>
@@ -276,7 +276,7 @@
     <string name="s274">速度</string>
     <string name="s275">时间上限</string>
     <string name="s276">当 FG 无信号时</string>
-    <string name="s277">5 · 配料</string>
+    <string name="s277">1 · 配料</string>
     <string name="s278">接近目标时的速度</string>
     <string name="s279">到达所需重量前减速</string>
     <string name="s280">“无进料”超时</string>
@@ -504,4 +504,15 @@
     <string name="s500">回抽速度</string>
     <string name="s501">加料后把管内残液抽回</string>
     <string name="s502">测试时泵速</string>
+    <string name="s503">日常使用</string>
+    <string name="s504">调试维护</string>
+    <string name="s505">其他</string>
+    <string name="s506">容器</string>
+    <string name="s507">设置</string>
+    <string name="s508">声音与演示模式</string>
+    <string name="s509">真空</string>
+    <string name="s510">搅拌器</string>
+    <string name="s511">更新与关于</string>
+    <string name="s512">所有工艺参数、容器容量和声音将恢复默认值。校准和配方保留。</string>
+    <string name="s513">演示模式已开启</string>
 </resources>

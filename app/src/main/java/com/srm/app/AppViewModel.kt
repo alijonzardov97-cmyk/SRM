@@ -31,10 +31,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
-enum class Screen { Home, Recipes, Batch, Dosing, Service, Menu, Calib, Test, Firmware, Process, About, Wizard, Journal }
+enum class Screen { Home, Recipes, Batch, Dosing, Service, Menu, Calib, Test, Process, Caps, Prefs, About, Wizard, Journal }
 
 /** Экраны меню: вкладка «Меню» подсвечена на всех. */
-val MENU_SCREENS = setOf(Screen.Menu, Screen.Calib, Screen.Test, Screen.Firmware, Screen.Process, Screen.About, Screen.Wizard, Screen.Journal)
+val MENU_SCREENS = setOf(Screen.Menu, Screen.Calib, Screen.Test, Screen.Process, Screen.Caps, Screen.Prefs, Screen.About, Screen.Wizard, Screen.Journal)
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val store = Store(app)
@@ -268,7 +268,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun go(s: Screen) {
         // во время партии сервисные экраны и меню закрыты: партия владеет прибором
         if (runner.ui.value.active && (s == Screen.Service || s in MENU_SCREENS)) return
-        if (_screen.value == Screen.Test && s != Screen.Test) tester.cancel()
+        if (_screen.value == Screen.Test && s != Screen.Test) { tester.cancel(); mixTestStop() }
         _screen.value = s
     }
 
@@ -277,7 +277,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val cur = _screen.value
         if (cur == Screen.Home) return false
         if (cur == Screen.Dosing && runner.ui.value.active) return true
-        if (cur == Screen.Test) tester.cancel()
+        if (cur == Screen.Test) { tester.cancel(); mixTestStop() }
         _screen.value = when {
             cur == Screen.Dosing -> Screen.Batch
             cur == Screen.Wizard -> Screen.Calib
@@ -326,6 +326,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val mixTestRunning: StateFlow<Boolean> = _mixTestRunning.asStateFlow()
 
     fun mixTestStart(cw: Boolean, speed: Int = 20) {
+        if (tester.busy || _fgCalStage.value == 1 || _fgCalStage.value == 3) return
         if (runner.isActive || service.isActive || _alarm.value || ble.link.value != com.srm.app.ble.LinkState.READY || ble.demo.value) return
         if (!ble.state.value.opt2Bottom) {
             mixTestJob?.cancel()

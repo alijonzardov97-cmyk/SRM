@@ -96,7 +96,9 @@ fun TestScreen(vm: AppViewModel) {
     val active by vm.machine.active.collectAsState()
     val done = results.values.count { it == Res.OK }
     val busyReason by vm.busy.collectAsState()
-    val locked = busyReason != null
+    val mixRun by vm.mixTestRunning.collectAsState()
+    val fgStage by vm.fgCalStage.collectAsState()
+    val locked = busyReason != null || mixRun || fgStage == 1 || fgStage == 3
     val pumpSpeed by tester.pumpSpeed.collectAsState()
 
     Column(
@@ -116,7 +118,7 @@ fun TestScreen(vm: AppViewModel) {
         if (st.opt1Top) lastPos = true else if (st.opt2Bottom) lastPos = false
         val up = when { lift == null -> lastPos; lift > 0 -> true; else -> false }
 
-        if (locked) Text(S(R.string.s106, busyReason ?: ""), color = SrmColors.Danger, fontSize = 13.sp)
+        if (busyReason != null) Text(S(R.string.s106, busyReason ?: ""), color = SrmColors.Danger, fontSize = 13.sp)
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Skeleton(
                 sel = current, mixerUp = up, spin = spin,
@@ -162,6 +164,8 @@ fun TestScreen(vm: AppViewModel) {
             colors = ButtonDefaults.buttonColors(
                 if (tester.busy) SrmColors.Danger else SrmColors.Accent, if (tester.busy) Color.White else SrmColors.Ink),
         ) { Text(if (tester.busy) S(R.string.s109) else S(R.string.s110), fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+
+        com.srm.app.ui.MixTestCard(vm)
     }
 }
 

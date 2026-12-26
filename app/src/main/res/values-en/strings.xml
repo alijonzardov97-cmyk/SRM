@@ -253,7 +253,7 @@
     <string name="s251">Verifying checksum and switching…</string>
     <string name="s252">Done: the board is restarting, reconnect to it</string>
     <string name="s253">By batch stage</string>
-    <string name="s254">1 · Mixing</string>
+    <string name="s254">2 · Mixing</string>
     <string name="s255">First mixing</string>
     <string name="s256">Base, A and B in the cup</string>
     <string name="s257">Low speed while lowering</string>
@@ -262,12 +262,12 @@
     <string name="s260">Then working speed starts</string>
     <string name="s261">Working speed</string>
     <string name="s262">Mixer speed while mixing</string>
-    <string name="s263">2 · Component C</string>
+    <string name="s263">3 · Component C</string>
     <string name="s264">only if C is in the recipe</string>
     <string name="s265">Mixer at the top</string>
     <string name="s266">Second mixing</string>
     <string name="s267">After adding C</string>
-    <string name="s268">3 · Tube retraction</string>
+    <string name="s268">Tube retraction</string>
     <string name="s269">After dosing the pump runs backwards so the liquid in the tube goes back to the container instead of dripping into the cup. 0 turns retraction off.</string>
     <string name="s270">" s"</string>
     <string name="s271">4 · Unscrewing the mixer</string>
@@ -276,7 +276,7 @@
     <string name="s274">Speed</string>
     <string name="s275">Time limit</string>
     <string name="s276">If FG is silent</string>
-    <string name="s277">5 · Dosing</string>
+    <string name="s277">1 · Dosing</string>
     <string name="s278">Speed near the target</string>
     <string name="s279">Slowing down before the required weight</string>
     <string name="s280">\"No feed\" timeout</string>
@@ -504,4 +504,15 @@
     <string name="s500">Retract speed</string>
     <string name="s501">Pulling the residue back from the tube after dosing</string>
     <string name="s502">Pump speed for the test</string>
+    <string name="s503">For work</string>
+    <string name="s504">Setup and service</string>
+    <string name="s505">Other</string>
+    <string name="s506">Containers</string>
+    <string name="s507">Settings</string>
+    <string name="s508">Sounds and demo mode</string>
+    <string name="s509">Vacuum</string>
+    <string name="s510">Mixer</string>
+    <string name="s511">Updates and about</string>
+    <string name="s512">All process parameters, container sizes and sound return to defaults. Calibrations and recipes are kept.</string>
+    <string name="s513">Demo mode is on</string>
 </resources>

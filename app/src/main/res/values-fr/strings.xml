@@ -253,7 +253,7 @@
     <string name="s251">Vérification de la somme de contrôle et bascule…</string>
     <string name="s252">Terminé : la carte redémarre, reconnectez-vous</string>
     <string name="s253">Par étape du lot</string>
-    <string name="s254">1 · Mélange</string>
+    <string name="s254">2 · Mélange</string>
     <string name="s255">Premier mélange</string>
     <string name="s256">Base, A et B dans le gobelet</string>
     <string name="s257">Vitesse lente à la descente</string>
@@ -262,12 +262,12 @@
     <string name="s260">Puis la vitesse de travail démarre</string>
     <string name="s261">Vitesse de travail</string>
     <string name="s262">Vitesse du mélangeur pendant le mélange</string>
-    <string name="s263">2 · Composant C</string>
+    <string name="s263">3 · Composant C</string>
     <string name="s264">seulement si C est dans la recette</string>
     <string name="s265">Mélangeur en haut</string>
     <string name="s266">Second mélange</string>
     <string name="s267">Après l\'ajout de C</string>
-    <string name="s268">3 · Rétractation du tuyau</string>
+    <string name="s268">Rétractation du tuyau</string>
     <string name="s269">Après le dosage la pompe tourne à l\'envers : le liquide du tuyau retourne au réservoir au lieu de goutter dans le gobelet. 0 désactive la rétractation.</string>
     <string name="s270">" s"</string>
     <string name="s271">4 · Dévissage du mélangeur</string>
@@ -276,7 +276,7 @@
     <string name="s274">Vitesse</string>
     <string name="s275">Limite de temps</string>
     <string name="s276">Si le FG ne répond pas</string>
-    <string name="s277">5 · Dosage</string>
+    <string name="s277">1 · Dosage</string>
     <string name="s278">Vitesse près de la cible</string>
     <string name="s279">Ralentissement avant le poids voulu</string>
     <string name="s280">Délai « pas d\'alimentation »</string>
@@ -504,4 +504,15 @@
     <string name="s500">Vitesse de retrait</string>
     <string name="s501">Reprise du résidu du tuyau après le dosage</string>
     <string name="s502">Vitesse des pompes pendant le test</string>
+    <string name="s503">Pour le travail</string>
+    <string name="s504">Réglage</string>
+    <string name="s505">Divers</string>
+    <string name="s506">Récipients</string>
+    <string name="s507">Réglages</string>
+    <string name="s508">Sons et mode démo</string>
+    <string name="s509">Vide</string>
+    <string name="s510">Mélangeur</string>
+    <string name="s511">Mises à jour et à propos</string>
+    <string name="s512">Tous les paramètres, les capacités et le son reviennent aux valeurs par défaut. Étalonnages et recettes sont conservés.</string>
+    <string name="s513">Mode démo activé</string>
 </resources>

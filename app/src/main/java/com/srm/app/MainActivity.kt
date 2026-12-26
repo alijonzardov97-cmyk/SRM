@@ -22,8 +22,9 @@ import com.srm.app.ui.CalibScreen
 import com.srm.app.ui.JournalScreen
 import com.srm.app.ui.WizardScreen
 import com.srm.app.ui.AboutScreen
-import com.srm.app.ui.FirmwareScreen
 import com.srm.app.ui.MenuScreen
+import com.srm.app.ui.CapsScreen
+import com.srm.app.ui.PrefsScreen
 import com.srm.app.ui.ProcessScreen
 import com.srm.app.update.UpdateState
 import androidx.compose.material3.AlertDialog
@@ -114,7 +115,8 @@ class MainActivity : ComponentActivity() {
                             Screen.Menu -> MenuScreen(vm)
                             Screen.Calib -> CalibScreen(vm)
                             Screen.Test -> TestScreen(vm)
-                            Screen.Firmware -> FirmwareScreen(vm)
+                            Screen.Caps -> CapsScreen(vm)
+                            Screen.Prefs -> PrefsScreen(vm)
                             Screen.Process -> ProcessScreen(vm)
                             Screen.About -> AboutScreen(vm)
                             Screen.Wizard -> WizardScreen(vm)

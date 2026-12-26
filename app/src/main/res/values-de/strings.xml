@@ -253,7 +253,7 @@
     <string name="s251">Prüfsumme wird geprüft, Umschalten …</string>
     <string name="s252">Fertig: Die Platine startet neu, bitte neu verbinden</string>
     <string name="s253">Nach Chargenphase</string>
-    <string name="s254">1 · Mischen</string>
+    <string name="s254">2 · Mischen</string>
     <string name="s255">Erstes Mischen</string>
     <string name="s256">Basis, A und B im Becher</string>
     <string name="s257">Niedrige Drehzahl beim Absenken</string>
@@ -262,12 +262,12 @@
     <string name="s260">Danach startet die Arbeitsdrehzahl</string>
     <string name="s261">Arbeitsdrehzahl</string>
     <string name="s262">Rührerdrehzahl beim Mischen</string>
-    <string name="s263">2 · Komponente C</string>
+    <string name="s263">3 · Komponente C</string>
     <string name="s264">nur wenn C im Rezept ist</string>
     <string name="s265">Rührer oben</string>
     <string name="s266">Zweites Mischen</string>
     <string name="s267">Nach Zugabe von C</string>
-    <string name="s268">3 · Schlauch zurückziehen</string>
+    <string name="s268">Schlauch zurückziehen</string>
     <string name="s269">Nach der Dosierung läuft die Pumpe rückwärts, die Flüssigkeit im Schlauch geht in den Behälter zurück, statt in den Becher zu tropfen. 0 schaltet das Zurückziehen aus.</string>
     <string name="s270">" s"</string>
     <string name="s271">4 · Rührer abschrauben</string>
@@ -276,7 +276,7 @@
     <string name="s274">Drehzahl</string>
     <string name="s275">Zeitlimit</string>
     <string name="s276">Falls FG schweigt</string>
-    <string name="s277">5 · Dosierung</string>
+    <string name="s277">1 · Dosierung</string>
     <string name="s278">Drehzahl nahe am Ziel</string>
     <string name="s279">Verlangsamen vor dem Zielgewicht</string>
     <string name="s280">Zeitlimit „Keine Förderung“</string>
@@ -504,4 +504,15 @@
     <string name="s500">Rückwärtsgeschwindigkeit</string>
     <string name="s501">Rest aus dem Schlauch nach dem Dosieren zurückziehen</string>
     <string name="s502">Pumpengeschwindigkeit beim Test</string>
+    <string name="s503">Für den Betrieb</string>
+    <string name="s504">Einrichtung</string>
+    <string name="s505">Sonstiges</string>
+    <string name="s506">Behälter</string>
+    <string name="s507">Einstellungen</string>
+    <string name="s508">Töne und Demomodus</string>
+    <string name="s509">Vakuum</string>
+    <string name="s510">Rührwerk</string>
+    <string name="s511">Updates und Info</string>
+    <string name="s512">Alle Prozessparameter, Behältergrößen und der Ton werden zurückgesetzt. Kalibrierungen und Rezepte bleiben.</string>
+    <string name="s513">Demomodus ist aktiv</string>
 </resources>

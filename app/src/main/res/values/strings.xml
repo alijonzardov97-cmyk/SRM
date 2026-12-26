@@ -253,7 +253,7 @@
     <string name="s251">Проверка контрольной суммы и переключение…</string>
     <string name="s252">Готово: плата перезагружается, подключитесь к ней снова</string>
     <string name="s253">По этапам партии</string>
-    <string name="s254">1 · Перемешивание</string>
+    <string name="s254">2 · Перемешивание</string>
     <string name="s255">Первое перемешивание</string>
     <string name="s256">Основа, A и B в стакане</string>
     <string name="s257">Малые обороты при спуске</string>
@@ -262,12 +262,12 @@
     <string name="s260">Потом включаются рабочие</string>
     <string name="s261">Рабочие обороты</string>
     <string name="s262">Скорость мешалки при смешивании</string>
-    <string name="s263">2 · Компонент C</string>
+    <string name="s263">3 · Компонент C</string>
     <string name="s264">только если C в рецепте</string>
     <string name="s265">Мешалка наверху</string>
     <string name="s266">Второе перемешивание</string>
     <string name="s267">После добавления C</string>
-    <string name="s268">3 · Откачка из трубки</string>
+    <string name="s268">Откачка из трубки</string>
     <string name="s269">После дозировки насос крутится назад, и жидкость из трубки уходит в ёмкость, а не капает в стакан. 0 отключает откачку.</string>
     <string name="s270">" с"</string>
     <string name="s271">4 · Отвинчивание мешалки</string>
@@ -276,7 +276,7 @@
     <string name="s274">Скорость</string>
     <string name="s275">Лимит времени</string>
     <string name="s276">Если FG молчит</string>
-    <string name="s277">5 · Дозирование</string>
+    <string name="s277">1 · Дозирование</string>
     <string name="s278">Скорость у цели</string>
     <string name="s279">Замедление перед нужным весом</string>
     <string name="s280">Таймаут «нет подачи»</string>
@@ -504,4 +504,15 @@
     <string name="s500">Скорость обратного хода</string>
     <string name="s501">Откачка остатка из трубки после дозировки</string>
     <string name="s502">Скорость насосов при проверке</string>
+    <string name="s503">Для работы</string>
+    <string name="s504">Для наладки</string>
+    <string name="s505">Прочее</string>
+    <string name="s506">Ёмкости</string>
+    <string name="s507">Настройки</string>
+    <string name="s508">Звуки и демо-режим</string>
+    <string name="s509">Вакуум</string>
+    <string name="s510">Мешалка</string>
+    <string name="s511">Обновление и о приложении</string>
+    <string name="s512">Все параметры процесса, ёмкости и звук вернутся к заводским значениям. Калибровки и рецепты останутся.</string>
+    <string name="s513">Включён демо-режим</string>
 </resources>

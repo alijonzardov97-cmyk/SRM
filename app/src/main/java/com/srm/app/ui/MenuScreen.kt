@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Settings as SettingsIcon
@@ -37,6 +38,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,7 +60,7 @@ import com.srm.app.update.UpdateState
 
 private data class MenuItem(val screen: Screen, val title: String, val icon: ImageVector, val sub: String, val warn: Boolean = false)
 
-/** Меню: калибровка, проверка узлов, прошивка, параметры процесса, о приложении. */
+/** Меню: группы «для работы», «для наладки», «прочее». */
 @Composable
 fun MenuScreen(vm: AppViewModel) {
     val calib by vm.calib.collectAsState()
@@ -65,52 +69,64 @@ fun MenuScreen(vm: AppViewModel) {
     val link by vm.ble.link.collectAsState()
     val s by vm.settings.collectAsState()
     val log by vm.eventLog.items.collectAsState()
+    val demo by vm.ble.demo.collectAsState()
     val missing = calibMissing(calib, marks)
-    val items = listOf(
-        MenuItem(Screen.Calib, S(R.string.s131), Icons.Filled.Build,
-            if (missing.isEmpty()) S(R.string.s227) else S(R.string.s228) + missing.joinToString(", "), warn = missing.isNotEmpty()),
-        MenuItem(Screen.Test, S(R.string.s104), Icons.Filled.Refresh, S(R.string.s229)),
-        MenuItem(Screen.Journal, S(R.string.s214), Icons.Filled.Warning,
-            if (log.isEmpty()) S(R.string.s230) else S(R.string.s231, log.count { it.kind == com.srm.app.data.LogKind.ERROR }, log.size)),
-        MenuItem(Screen.Firmware, S(R.string.s232), Icons.Filled.SettingsIcon,
-            if (link != LinkState.READY) S(R.string.s093) else if (st.fwVersion > 0) S(R.string.s233, st.fwVersion) else S(R.string.s234)),
-        MenuItem(Screen.Process, S(R.string.s235), Icons.Filled.Edit,
-            S(R.string.s236, s.mixSeconds / 60, s.dripSeconds / 60)),
-        MenuItem(Screen.About, S(R.string.s237), Icons.Filled.Info, "${vm.updater.currentName} · Zardov A.N"),
+    val grams = { v: Float -> S(R.string.s285, v.toInt()) }
+    val fwText = if (link != LinkState.READY) S(R.string.s093) else if (st.fwVersion > 0) S(R.string.s233, st.fwVersion) else S(R.string.s234)
+    val groups = listOf(
+        S(R.string.s503) to listOf(
+            MenuItem(Screen.Process, S(R.string.s235), Icons.Filled.Edit, S(R.string.s236, s.mixSeconds / 60, s.dripSeconds / 60)),
+            MenuItem(Screen.Caps, S(R.string.s506), Icons.Filled.List,
+                "A ${grams(s.capA)} · B ${grams(s.capB)} · C ${grams(s.capC)} · ${S(R.string.s122)} ${grams(s.capBase)}"),
+            MenuItem(Screen.Journal, S(R.string.s214), Icons.Filled.Warning,
+                if (log.isEmpty()) S(R.string.s230) else S(R.string.s231, log.count { it.kind == com.srm.app.data.LogKind.ERROR }, log.size)),
+        ),
+        S(R.string.s504) to listOf(
+            MenuItem(Screen.Calib, S(R.string.s131), Icons.Filled.Build,
+                if (missing.isEmpty()) S(R.string.s227) else S(R.string.s228) + missing.joinToString(", "), warn = missing.isNotEmpty()),
+            MenuItem(Screen.Test, S(R.string.s104), Icons.Filled.Refresh, S(R.string.s229)),
+        ),
+        S(R.string.s505) to listOf(
+            MenuItem(Screen.Prefs, S(R.string.s507), Icons.Filled.SettingsIcon, if (demo) S(R.string.s513) else S(R.string.s508), warn = demo),
+            MenuItem(Screen.About, S(R.string.s511), Icons.Filled.Info, "${vm.updater.currentName} · $fwText"),
+        ),
     )
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ScreenTitle(S(R.string.s185), S(R.string.s238))
-        items.forEach { m ->
-            GlassCard(Modifier.clickable { vm.go(m.screen) }, padding = 12.dp) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(
-                        Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(SrmColors.Accent.copy(alpha = 0.16f)),
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(m.icon, contentDescription = null, tint = SrmColors.Accent) }
-                    Column(Modifier.weight(1f)) {
-                        Text(m.title, color = SrmColors.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text(m.sub, color = if (m.warn) SrmColors.PumpC else SrmColors.Muted, fontSize = 12.sp)
-                    }
-                    if (m.warn) Box(Modifier.size(9.dp).clip(CircleShape).background(SrmColors.Danger))
-                    Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = SrmColors.Muted)
-                }
-            }
+        groups.forEach { (header, items) ->
+            Text(header, color = SrmColors.Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
+            items.forEach { m -> MenuRow(m) { vm.go(m.screen) } }
         }
     }
 }
 
 @Composable
-fun FirmwareScreen(vm: AppViewModel) {
+private fun MenuRow(m: MenuItem, onClick: () -> Unit) {
+    GlassCard(Modifier.clickable(onClick = onClick), padding = 12.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(SrmColors.Accent.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(m.icon, contentDescription = null, tint = SrmColors.Accent) }
+            Column(Modifier.weight(1f)) {
+                Text(m.title, color = SrmColors.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(m.sub, color = if (m.warn) SrmColors.PumpC else SrmColors.Muted, fontSize = 12.sp)
+            }
+            if (m.warn) Box(Modifier.size(9.dp).clip(CircleShape).background(SrmColors.Danger))
+            Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = SrmColors.Muted)
+        }
+    }
+}
+
+@Composable
+private fun FirmwareCard(vm: AppViewModel) {
     val st by vm.ble.state.collectAsState()
     val demo by vm.ble.demo.collectAsState()
     val fwState by vm.fw.state.collectAsState()
     val link by vm.ble.link.collectAsState()
     val batch by vm.runner.ui.collectAsState()
     val alarm by vm.alarm.collectAsState()
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenTitle(S(R.string.s232), onBack = { vm.back() })
         GlassCard {
             Text(S(R.string.s239), color = SrmColors.Muted, fontSize = 13.sp)
             Text(
@@ -152,8 +168,6 @@ fun FirmwareScreen(vm: AppViewModel) {
                 if (busy) OutlinedButton(onClick = { vm.cancelFirmware() }) { Text(S(R.string.s148), color = SrmColors.Danger) }
             }
         }
-
-    }
 }
 
 @Composable
@@ -163,34 +177,6 @@ fun ProcessScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ScreenTitle(S(R.string.s235), subtitle = S(R.string.s253), onBack = { vm.back() })
-        SectionCard(S(R.string.s254)) {
-            IntParam(S(R.string.s255), S(R.string.s256), s.mixSeconds, 10, 10..3600, ::mmss) { v -> upd { it.copy(mixSeconds = v) } }
-            RowDivider()
-            IntParam(S(R.string.s257), S(R.string.s258), s.descentSpeed, 5, 5..60, { "${it} %" }) { v -> upd { it.copy(descentSpeed = v) } }
-            RowDivider()
-            IntParam(S(R.string.s259), S(R.string.s260), s.startSeconds, 1, 0..60, { S(R.string.s145, it) }) { v -> upd { it.copy(startSeconds = v) } }
-            RowDivider()
-            IntParam(S(R.string.s261), S(R.string.s262), s.mixSpeed, 5, 10..100, { "${it} %" }) { v -> upd { it.copy(mixSpeed = v) } }
-        }
-        SectionCard(S(R.string.s263), chip = { Text(S(R.string.s264), color = SrmColors.Muted, fontSize = 11.sp) }) {
-            IntParam(S(R.string.s049), S(R.string.s265), s.dripSeconds, 10, 0..3600, ::mmss) { v -> upd { it.copy(dripSeconds = v) } }
-            RowDivider()
-            IntParam(S(R.string.s266), S(R.string.s267), s.mix2Seconds, 10, 10..3600, ::mmss) { v -> upd { it.copy(mix2Seconds = v) } }
-        }
-        SectionCard(S(R.string.s268), hint = S(R.string.s269)) {
-            IntParam(S(R.string.s065), "", s.retractA, 5, 0..100, { fmt1(it / 10f) + S(R.string.s270) }) { v -> upd { it.copy(retractA = v) } }
-            RowDivider()
-            IntParam(S(R.string.s066), "", s.retractB, 5, 0..100, { fmt1(it / 10f) + S(R.string.s270) }) { v -> upd { it.copy(retractB = v) } }
-            RowDivider()
-            IntParam(S(R.string.s067), "", s.retractC, 5, 0..100, { fmt1(it / 10f) + S(R.string.s270) }) { v -> upd { it.copy(retractC = v) } }
-        }
-        SectionCard(S(R.string.s271)) {
-            IntParam(S(R.string.s272), S(R.string.s273), s.unscrewTurns10, 1, 3..60, { fmt1(it / 10f) }) { v -> upd { it.copy(unscrewTurns10 = v) } }
-            RowDivider()
-            IntParam(S(R.string.s274), "", s.unscrewSpeed, 5, 10..60, { "${it} %" }) { v -> upd { it.copy(unscrewSpeed = v) } }
-            RowDivider()
-            IntParam(S(R.string.s275), S(R.string.s276), s.unscrewMs, 500, 1000..10000, { fmt1(it / 1000f) + S(R.string.s270) }) { v -> upd { it.copy(unscrewMs = v) } }
-        }
         SectionCard(S(R.string.s277)) {
             IntParam(S(R.string.s499), S(R.string.s065), s.speedA, 5, 20..100, { "${it} %" }) { v -> upd { it.copy(speedA = v) } }
             RowDivider()
@@ -198,14 +184,20 @@ fun ProcessScreen(vm: AppViewModel) {
             RowDivider()
             IntParam(S(R.string.s499), S(R.string.s067), s.speedC, 5, 20..100, { "${it} %" }) { v -> upd { it.copy(speedC = v) } }
             RowDivider()
-            IntParam(S(R.string.s500), S(R.string.s501), s.retractSpeed, 5, 20..100, { "${it} %" }) { v -> upd { it.copy(retractSpeed = v) } }
-            RowDivider()
             IntParam(S(R.string.s278), S(R.string.s279), s.slowPercent, 5, 10..100, { "${it} %" }) { v -> upd { it.copy(slowPercent = v) } }
             RowDivider()
             IntParam(S(R.string.s280), S(R.string.s281), s.stallSeconds, 1, 2..30, { S(R.string.s145, it) }) { v -> upd { it.copy(stallSeconds = v) } }
+            Text(S(R.string.s268), color = SrmColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+            Text(S(R.string.s269), color = SrmColors.Muted, fontSize = 12.sp)
+            IntParam(S(R.string.s065), "", s.retractA, 5, 0..100, { fmt1(it / 10f) + S(R.string.s270) }) { v -> upd { it.copy(retractA = v) } }
             RowDivider()
-            IntParam(S(R.string.s479), S(R.string.s480), s.mixerMassG, 1, 0..500, { S(R.string.s285, it) }) { v -> upd { it.copy(mixerMassG = v) } }
+            IntParam(S(R.string.s066), "", s.retractB, 5, 0..100, { fmt1(it / 10f) + S(R.string.s270) }) { v -> upd { it.copy(retractB = v) } }
             RowDivider()
+            IntParam(S(R.string.s067), "", s.retractC, 5, 0..100, { fmt1(it / 10f) + S(R.string.s270) }) { v -> upd { it.copy(retractC = v) } }
+            RowDivider()
+            IntParam(S(R.string.s500), S(R.string.s501), s.retractSpeed, 5, 20..100, { "${it} %" }) { v -> upd { it.copy(retractSpeed = v) } }
+        }
+        SectionCard(S(R.string.s254)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(S(R.string.s488), color = SrmColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -213,8 +205,40 @@ fun ProcessScreen(vm: AppViewModel) {
                 }
                 androidx.compose.material3.Switch(checked = s.useVacuum, onCheckedChange = { v -> upd { it.copy(useVacuum = v) } })
             }
+            RowDivider()
+            IntParam(S(R.string.s257), S(R.string.s258), s.descentSpeed, 5, 5..60, { "${it} %" }) { v -> upd { it.copy(descentSpeed = v) } }
+            RowDivider()
+            IntParam(S(R.string.s259), S(R.string.s260), s.startSeconds, 1, 0..60, { S(R.string.s145, it) }) { v -> upd { it.copy(startSeconds = v) } }
+            RowDivider()
+            IntParam(S(R.string.s261), S(R.string.s262), s.mixSpeed, 5, 10..100, { "${it} %" }) { v -> upd { it.copy(mixSpeed = v) } }
+            RowDivider()
+            IntParam(S(R.string.s255), S(R.string.s256), s.mixSeconds, 10, 10..3600, ::mmss) { v -> upd { it.copy(mixSeconds = v) } }
         }
-        SectionCard(S(R.string.s282), hint = S(R.string.s283)) {
+        SectionCard(S(R.string.s263), chip = { Text(S(R.string.s264), color = SrmColors.Muted, fontSize = 11.sp) }) {
+            IntParam(S(R.string.s049), S(R.string.s265), s.dripSeconds, 10, 0..3600, ::mmss) { v -> upd { it.copy(dripSeconds = v) } }
+            RowDivider()
+            IntParam(S(R.string.s266), S(R.string.s267), s.mix2Seconds, 10, 10..3600, ::mmss) { v -> upd { it.copy(mix2Seconds = v) } }
+        }
+        SectionCard(S(R.string.s271)) {
+            IntParam(S(R.string.s272), S(R.string.s273), s.unscrewTurns10, 1, 3..60, { fmt1(it / 10f) }) { v -> upd { it.copy(unscrewTurns10 = v) } }
+            RowDivider()
+            IntParam(S(R.string.s274), "", s.unscrewSpeed, 5, 10..60, { "${it} %" }) { v -> upd { it.copy(unscrewSpeed = v) } }
+            RowDivider()
+            IntParam(S(R.string.s275), S(R.string.s276), s.unscrewMs, 500, 1000..10000, { fmt1(it / 1000f) + S(R.string.s270) }) { v -> upd { it.copy(unscrewMs = v) } }
+            RowDivider()
+            IntParam(S(R.string.s479), S(R.string.s480), s.mixerMassG, 1, 0..500, { S(R.string.s285, it) }) { v -> upd { it.copy(mixerMassG = v) } }
+        }
+    }
+}
+
+@Composable
+fun CapsScreen(vm: AppViewModel) {
+    val s by vm.settings.collectAsState()
+    fun upd(f: (Settings) -> Settings) = vm.updateSettings(f)
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ScreenTitle(S(R.string.s506), onBack = { vm.back() })
+        SectionCard(S(R.string.s506), hint = S(R.string.s283)) {
             IntParam(S(R.string.s284), "", s.capA.toInt(), 50, 50..5000, { S(R.string.s285, it) }) { v -> upd { it.copy(capA = v.toFloat()) } }
             RowDivider()
             IntParam(S(R.string.s286), "", s.capB.toInt(), 50, 50..5000, { S(R.string.s285, it) }) { v -> upd { it.copy(capB = v.toFloat()) } }
@@ -222,7 +246,20 @@ fun ProcessScreen(vm: AppViewModel) {
             IntParam(S(R.string.s287), "", s.capC.toInt(), 50, 50..5000, { S(R.string.s285, it) }) { v -> upd { it.copy(capC = v.toFloat()) } }
             RowDivider()
             IntParam(S(R.string.s288), "", s.capBase.toInt(), 100, 100..10000, { S(R.string.s285, it) }) { v -> upd { it.copy(capBase = v.toFloat()) } }
-            RowDivider()
+        }
+    }
+}
+
+@Composable
+fun PrefsScreen(vm: AppViewModel) {
+    val s by vm.settings.collectAsState()
+    val demo by vm.ble.demo.collectAsState()
+    var confirmReset by remember { mutableStateOf(false) }
+    fun upd(f: (Settings) -> Settings) = vm.updateSettings(f)
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ScreenTitle(S(R.string.s507), onBack = { vm.back() })
+        GlassCard {
             Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(S(R.string.s289), color = SrmColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -231,19 +268,40 @@ fun ProcessScreen(vm: AppViewModel) {
                 androidx.compose.material3.Switch(checked = s.sound, onCheckedChange = { v -> upd { it.copy(sound = v) } })
             }
         }
-        TextButton(onClick = { upd { Settings() } }, modifier = Modifier.fillMaxWidth()) { Text(S(R.string.s291), color = SrmColors.Accent) }
+        GlassCard {
+            Text(S(R.string.s201), color = SrmColors.Muted, fontSize = 13.sp)
+            Text(
+                if (demo) S(R.string.s299) else S(R.string.s300),
+                color = if (demo) SrmColors.Ok else SrmColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                S(R.string.s301) +
+                    S(R.string.s302),
+                color = SrmColors.Muted, fontSize = 12.sp,
+            )
+            Button(
+                onClick = { if (demo) vm.ble.stopDemo() else vm.ble.startDemo() },
+                colors = ButtonDefaults.buttonColors(if (demo) SrmColors.Danger else SrmColors.Accent, if (demo) androidx.compose.ui.graphics.Color.White else SrmColors.Ink),
+            ) { Text(if (demo) S(R.string.s303) else S(R.string.s304), fontWeight = FontWeight.Bold) }
+        }
+        TextButton(onClick = { confirmReset = true }, modifier = Modifier.fillMaxWidth()) { Text(S(R.string.s291), color = SrmColors.Accent) }
     }
+    if (confirmReset) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirmReset = false },
+        title = { Text(S(R.string.s291)) },
+        text = { Text(S(R.string.s512)) },
+        confirmButton = { TextButton(onClick = { upd { Settings() }; confirmReset = false }) { Text(S(R.string.s291), color = SrmColors.Danger) } },
+        dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(S(R.string.s148)) } },
+    )
 }
 
 @Composable
 fun AboutScreen(vm: AppViewModel) {
     val ctx = LocalContext.current
     val up by vm.updater.state.collectAsState()
-    val st by vm.ble.state.collectAsState()
-    val demo by vm.ble.demo.collectAsState()
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenTitle(S(R.string.s237), onBack = { vm.back() })
+        ScreenTitle(S(R.string.s511), onBack = { vm.back() })
         GlassCard {
             Column(Modifier.padding(vertical = 4.dp)) {
                 Text("SRM", color = SrmColors.Text, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
@@ -287,23 +345,7 @@ fun AboutScreen(vm: AppViewModel) {
             }
         }
 
-        GlassCard {
-            Text(S(R.string.s201), color = SrmColors.Muted, fontSize = 13.sp)
-            Text(
-                if (demo) S(R.string.s299) else S(R.string.s300),
-                color = if (demo) SrmColors.Ok else SrmColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                S(R.string.s301) +
-                    S(R.string.s302),
-                color = SrmColors.Muted, fontSize = 12.sp,
-            )
-            Button(
-                onClick = { if (demo) vm.ble.stopDemo() else vm.ble.startDemo() },
-                colors = ButtonDefaults.buttonColors(if (demo) SrmColors.Danger else SrmColors.Accent, if (demo) androidx.compose.ui.graphics.Color.White else SrmColors.Ink),
-            ) { Text(if (demo) S(R.string.s303) else S(R.string.s304), fontWeight = FontWeight.Bold) }
-        }
-
+        FirmwareCard(vm)
     }
 }
 

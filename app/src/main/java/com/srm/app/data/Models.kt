@@ -75,7 +75,7 @@ data class Settings(
     val descentSpeed: Int = 25,         // обороты мешалки в начале перемешивания (внизу), %
     val startSeconds: Int = 5,          // сколько секунд внизу мешалка вращается на малых оборотах, потом рабочие
     val mixSpeed: Int = 80,
-    val slowPercent: Int = 35,
+    val slowPercent: Int = 45,
     val speedA: Int = 100,              // максимальная скорость насоса A при дозировке, %
     val speedB: Int = 100,
     val speedC: Int = 100,
