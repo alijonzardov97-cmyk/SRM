@@ -503,4 +503,5 @@
     <string name="s499">加料时泵速</string>
     <string name="s500">回抽速度</string>
     <string name="s501">加料后把管内残液抽回</string>
+    <string name="s502">测试时泵速</string>
 </resources>

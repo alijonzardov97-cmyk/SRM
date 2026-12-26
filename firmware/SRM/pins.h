@@ -11,6 +11,7 @@ constexpr uint16_t PCA_FREQ_HZ = 1000;    // частота ШИМ насосо�
 
 // Каналы PCA9685 → входы DRV8837: {IN1, IN2}. IN1=ШИМ даёт вращение «вперёд», IN2=ШИМ даёт «назад».
 struct MotorCh { uint8_t in1, in2; };
+constexpr uint32_t PUMP_KICK_MS = 180;     // стартовый толчок насоса на полной мощности
 constexpr MotorCh CH_PUMP_A = {4, 5};     // U2 → N1
 constexpr MotorCh CH_PUMP_B = {2, 3};     // U3 → N2
 constexpr MotorCh CH_PUMP_C = {0, 1};     // U4 → N3

@@ -503,4 +503,5 @@
     <string name="s499">Pumpengeschwindigkeit beim Dosieren</string>
     <string name="s500">Rückwärtsgeschwindigkeit</string>
     <string name="s501">Rest aus dem Schlauch nach dem Dosieren zurückziehen</string>
+    <string name="s502">Pumpengeschwindigkeit beim Test</string>
 </resources>

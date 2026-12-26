@@ -41,6 +41,11 @@ class NodeTester(private val scope: CoroutineScope, private val machine: Machine
     private val _spin = MutableStateFlow(false)
     val spin: StateFlow<Boolean> = _spin.asStateFlow()
 
+    /** Скорость насосов при проверке, % (подбирается минимум, на котором насос крутится ровно). */
+    private val _pumpSpeed = MutableStateFlow(100)
+    val pumpSpeed: StateFlow<Int> = _pumpSpeed.asStateFlow()
+    fun setPumpSpeed(v: Int) { _pumpSpeed.value = v.coerceIn(20, 100) }
+
     private var job: Job? = null
     val busy: Boolean get() = job?.isActive == true
 
@@ -96,9 +101,9 @@ class NodeTester(private val scope: CoroutineScope, private val machine: Machine
         mark(t, TR.RUN)
         _msg.value = t.title + "…"
         val ok = when (t) {
-            T.PA -> timed(Node.PUMP_A, 60, 1800)
-            T.PB -> timed(Node.PUMP_B, 60, 1800)
-            T.PC -> timed(Node.PUMP_C, 60, 1800)
+            T.PA -> timed(Node.PUMP_A, _pumpSpeed.value, 3000)
+            T.PB -> timed(Node.PUMP_B, _pumpSpeed.value, 3000)
+            T.PC -> timed(Node.PUMP_C, _pumpSpeed.value, 3000)
             T.AUGER -> timed(Node.AUGER, 60, 1800)
             T.VALVE -> timed(Node.VALVE, 1, 900)
             T.VIB -> timed(Node.VIBRO, 60, 900)

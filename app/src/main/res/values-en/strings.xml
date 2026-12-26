@@ -503,4 +503,5 @@
     <string name="s499">Pump speed while dosing</string>
     <string name="s500">Retract speed</string>
     <string name="s501">Pulling the residue back from the tube after dosing</string>
+    <string name="s502">Pump speed for the test</string>
 </resources>

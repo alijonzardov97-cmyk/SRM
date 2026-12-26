@@ -302,6 +302,40 @@ static bool mixCw = false;
 static bool localLift = false;      // подъём запущен кнопкой на приборе, а не по BLE
 static uint32_t lockUntil = 0;      // сенсорные кнопки заблокированы приложением до этого момента
 static bool otaActive = false;   // идёт обновление прошивки: выходы заблокированы
+// Насосы: ШИМ с торможением в паузах (один вход постоянно включён, второй инвертированный) —
+// на малой скорости у мотора больше момента, чем при свободном выбеге. value −100..100 %
+static void pumpPwm(const MotorCh& m, int value) {
+    int v = constrain(value, -100, 100);
+    uint16_t duty = (uint16_t)((abs(v) * 4096L) / 100);
+    if (v > 0) { pcaChannel(m.in1, 4096); pcaChannel(m.in2, 4096 - duty); }
+    else if (v < 0) { pcaChannel(m.in2, 4096); pcaChannel(m.in1, 4096 - duty); }
+    else { pcaChannel(m.in1, 0); pcaChannel(m.in2, 0); }
+}
+
+// стартовый толчок насоса: сначала PUMP_KICK_MS на полной мощности, потом заданная скорость
+static const MotorCh* const PUMP_CH[3] = {&CH_PUMP_A, &CH_PUMP_B, &CH_PUMP_C};
+static const int PUMP_DIR[3] = {DIR_PUMP_A, DIR_PUMP_B, DIR_PUMP_C};
+static int pumpTarget[3] = {0, 0, 0};
+static uint32_t pumpKickMs[3] = {0, 0, 0};
+static bool pumpKick[3] = {false, false, false};
+
+static void setPump(int i, int v) {
+    v = constrain(v, -100, 100);
+    if (v == 0) { pumpKick[i] = false; }
+    else if (pumpTarget[i] == 0 || (v > 0) != (pumpTarget[i] > 0)) { pumpKick[i] = abs(v) < 100; pumpKickMs[i] = millis(); }
+    pumpTarget[i] = v;
+    int out = (pumpKick[i] && v != 0) ? (v > 0 ? 100 : -100) : v;
+    pumpPwm(*PUMP_CH[i], out * PUMP_DIR[i]);
+}
+
+static void pumpKickPoll() {
+    for (int i = 0; i < 3; i++) {
+        if (!pumpKick[i] || millis() - pumpKickMs[i] < PUMP_KICK_MS) continue;
+        pumpKick[i] = false;
+        pumpPwm(*PUMP_CH[i], pumpTarget[i] * PUMP_DIR[i]);
+    }
+}
+
 static bool valveOpen = false;
 static uint32_t liftStartMs = 0;
 static bool error = false;
@@ -322,9 +356,9 @@ static void stopNode(uint8_t n) {
     if (n == N_LIFT) localLift = false;
     if (n == N_MIXER) mixRpm = mixRpm;   // обороты пересчитываются в loop()
     switch (n) {
-        case N_PUMP_A: motor(CH_PUMP_A, 0); break;
-        case N_PUMP_B: motor(CH_PUMP_B, 0); break;
-        case N_PUMP_C: motor(CH_PUMP_C, 0); break;
+        case N_PUMP_A: setPump(0, 0); break;
+        case N_PUMP_B: setPump(1, 0); break;
+        case N_PUMP_C: setPump(2, 0); break;
         case N_AUGER:  motor(CH_AUGER, 0); break;
         case N_LIFT:   motor(CH_LIFT, 0); break;
         case N_MIXER:  ledcPercent(LEDC_MIX, 0); break;
@@ -344,9 +378,9 @@ static void stopAll() {
 
 static void setNode(uint8_t n, int v) {
     switch (n) {
-        case N_PUMP_A: speedOf[n] = v; motor(CH_PUMP_A, v * DIR_PUMP_A); break;
-        case N_PUMP_B: speedOf[n] = v; motor(CH_PUMP_B, v * DIR_PUMP_B); break;
-        case N_PUMP_C: speedOf[n] = v; motor(CH_PUMP_C, v * DIR_PUMP_C); break;
+        case N_PUMP_A: speedOf[n] = v; setPump(0, v); break;
+        case N_PUMP_B: speedOf[n] = v; setPump(1, v); break;
+        case N_PUMP_C: speedOf[n] = v; setPump(2, v); break;
         case N_AUGER:  speedOf[n] = v; motor(CH_AUGER, v * DIR_AUGER); break;
         case N_LIFT: {
             int dir = v > 0 ? 1 : (v < 0 ? -1 : 0);
@@ -754,6 +788,7 @@ void loop() {
 
     otaProcess();
     buttonsPoll();
+    pumpKickPoll();
 
     // 2. разрыв связи: сразу всё стоп и клапан закрыт (клапан закрывается и при STOP_ALL по протоколу)
     if (disconnectFlag) {

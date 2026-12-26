@@ -55,6 +55,7 @@ import com.srm.app.R
 import com.srm.app.ble.Node
 import com.srm.app.machine.TR as Res
 import com.srm.app.machine.T
+import com.srm.app.ui.IntParam
 import com.srm.app.ui.ScreenTitle
 import com.srm.app.ui.SrmColors
 
@@ -96,6 +97,7 @@ fun TestScreen(vm: AppViewModel) {
     val done = results.values.count { it == Res.OK }
     val busyReason by vm.busy.collectAsState()
     val locked = busyReason != null
+    val pumpSpeed by tester.pumpSpeed.collectAsState()
 
     Column(
         Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
@@ -151,6 +153,8 @@ fun TestScreen(vm: AppViewModel) {
                 repeat(4 - row.size) { Box(Modifier.weight(1f)) }
             }
         }
+
+        IntParam(S(R.string.s502), "", pumpSpeed, 5, 20..100, { "${it} %" }) { tester.setPumpSpeed(it) }
 
         Button(
             onClick = { if (tester.busy) vm.emergencyStop() else if (!locked) tester.testAll() },

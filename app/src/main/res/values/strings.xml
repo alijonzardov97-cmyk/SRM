@@ -503,4 +503,5 @@
     <string name="s499">Скорость насоса при дозировке</string>
     <string name="s500">Скорость обратного хода</string>
     <string name="s501">Откачка остатка из трубки после дозировки</string>
+    <string name="s502">Скорость насосов при проверке</string>
 </resources>

@@ -503,4 +503,5 @@
     <string name="s499">Vitesse de la pompe au dosage</string>
     <string name="s500">Vitesse de retrait</string>
     <string name="s501">Reprise du résidu du tuyau après le dosage</string>
+    <string name="s502">Vitesse des pompes pendant le test</string>
 </resources>
