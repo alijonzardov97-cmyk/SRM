@@ -15,8 +15,8 @@
     <string name="s013">校准进行中</string>
     <string name="s014">搅拌器只能在底部旋转：请将其降到下限位开关（设备上的“下”按钮）</string>
     <string name="s015">搅拌器旋转 10 秒，请数输出轴的圈数……</string>
-    <string name="s016">已计脉冲：%1$s。请输入输出轴转了多少圈，然后点击“应用”</string>
-    <string name="s017">请先执行“开始”和“到标记停止”</string>
+    <string name="s016">脉冲数：%1$s。反复点击“再走一点”，直到轴上的标记与机身标记对齐，然后点击“标记已对齐”</string>
+    <string name="s017">请先执行“开始”并对齐标记</string>
     <string name="s018">数值异常（%1$s）。请检查圈数</string>
     <string name="s019">已保存：每转 %1$s 个脉冲。零位已重置：请用设备上的按钮重新设定</string>
     <string name="s020">停靠仅在底部检查：请将搅拌器降到下限位开关</string>
@@ -433,7 +433,7 @@
     <string name="s431">校准未完成</string>
     <string name="s432">秤上放空杯，该部件的管子放入其容器。部件运行 %1$s 秒，应用计算每秒克数。</string>
     <string name="s433">当前 %1$s 克/秒</string>
-    <string name="s434">搅拌器只在底部旋转。请用设备上的“下”按钮将其降下，点击“开始”，按标记数输出轴的圈数（建议 20–30 圈），标记经过最后一圈时点击“到标记停止”。然后输入圈数。可跳过此步骤：主板保留之前的数值。</string>
+    <string name="s434">请将轴和机身上的标记对齐。用设备上的“下”按钮降下搅拌器，点击“开始”：它会自动转 20 圈，并在标记前稍停。点击“再走一点”，直到标记对齐，然后点击“标记已对齐”。可跳过此步骤：主板保留之前的数值。</string>
     <string name="s435">GitHub 上暂无固件发布</string>
     <string name="s436">网络错误</string>
     <string name="s437">无法连接 GitHub：%1$s</string>
@@ -495,6 +495,7 @@
     <string name="s491">真空丢失。请恢复真空后点击继续</string>
     <string name="s492">15 秒内未释放真空，请勿取下罩</string>
     <string name="s493">开始</string>
-    <string name="s494">到标记停止</string>
-    <string name="s495">搅拌器正在旋转。请按标记数圈数，在标记经过最后一圈时点击“到标记停止”（建议 20–30 圈，最多 2 分钟）</string>
+    <string name="s494">再走一点</string>
+    <string name="s495">搅拌器以最低速度转 %1$d 圈。启动前，轴和机身上的标记必须对齐。</string>
+    <string name="s496">标记已对齐</string>
 </resources>

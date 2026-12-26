@@ -15,8 +15,8 @@
     <string name="s013">Calibration in progress</string>
     <string name="s014">The mixer turns only at the bottom: lower it to the bottom limit switch (the \"down\" button on the device)</string>
     <string name="s015">The mixer turns for 10 s, count the output shaft revolutions…</string>
-    <string name="s016">Pulses counted: %1$s. Enter how many turns the output shaft made and tap \"Apply\"</string>
-    <string name="s017">First run \"Start\" and \"Stop at mark\"</string>
+    <string name="s016">Pulses: %1$s. Tap \"A bit further\" until the mark on the shaft lines up with the mark on the body, then tap \"Mark aligned\"</string>
+    <string name="s017">First run \"Start\" and align the mark</string>
     <string name="s018">Strange value (%1$s). Check the number of turns</string>
     <string name="s019">Saved: %1$s pulses per revolution. The zero position was reset: set it with the buttons on the device</string>
     <string name="s020">Parking is checked only at the bottom: lower the mixer to the bottom limit switch</string>
@@ -433,7 +433,7 @@
     <string name="s431">Calibration not finished</string>
     <string name="s432">Empty cup on the scale, this unit\'s tube in its container. The unit runs for %1$s s and the app computes grams per second.</string>
     <string name="s433">Now %1$s g/s</string>
-    <string name="s434">The mixer turns only at the bottom. Lower it with the \"down\" button on the device, tap \"Start\", count the output shaft revolutions by the mark (preferably 20–30) and tap \"Stop at mark\" when the mark passes the last revolution. Enter the revolution count. You can skip this step: the board keeps the previous value.</string>
+    <string name="s434">Line up the marks on the shaft and the body. Lower the mixer with the \"down\" button on the device and tap \"Start\": it makes 20 revolutions itself and stops just short of the mark. Tap \"A bit further\" until the marks line up, then \"Mark aligned\". You can skip this step: the board keeps the previous value.</string>
     <string name="s435">No firmware releases on GitHub yet</string>
     <string name="s436">network error</string>
     <string name="s437">No connection to GitHub: %1$s</string>
@@ -495,6 +495,7 @@
     <string name="s491">Vacuum lost. Restore it and press Continue</string>
     <string name="s492">Vacuum was not released within 15 s, do not remove the dome</string>
     <string name="s493">Start</string>
-    <string name="s494">Stop at mark</string>
-    <string name="s495">The mixer is turning. Count the revolutions by the mark and tap \"Stop at mark\" when the mark passes the last revolution (preferably 20–30 revolutions, at most 2 minutes)</string>
+    <string name="s494">A bit further</string>
+    <string name="s495">The mixer makes %1$d revolutions at minimum speed. Before starting, the marks on the shaft and the body must line up.</string>
+    <string name="s496">Mark aligned</string>
 </resources>

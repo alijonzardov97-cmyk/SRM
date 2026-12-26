@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -145,7 +146,6 @@ fun CalibScreen(vm: AppViewModel) {
             CalibLine(S(R.string.s155), S(R.string.s156, fmt1(st.vacuumKpa), markText(marks["vac"])), S(R.string.s157), ready && !busy, marks["vac"] == null) { vm.zeroVacuum() }
             RowDivider()
             val cal by vm.fgCal.collectAsState()
-            var revs by remember { mutableStateOf("") }
             val fgReady = link == LinkState.READY && !demo && busyReason == null && !alarm
             Text(S(R.string.s158), color = SrmColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Text(
@@ -155,17 +155,18 @@ fun CalibScreen(vm: AppViewModel) {
             )
             Text(S(R.string.s163), color = SrmColors.Muted, fontSize = 12.sp)
             if (cal.isNotEmpty()) Text(cal, color = SrmColors.Text, fontSize = 14.sp)
+            val fgStage by vm.fgCalStage.collectAsState()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                val fgRun by vm.fgCalRunning.collectAsState()
-                if (fgRun) Button(onClick = { vm.fgCalStop() }, colors = ButtonDefaults.buttonColors(SrmColors.Accent, SrmColors.Ink)) { Text(S(R.string.s494), fontWeight = FontWeight.Bold) }
-                else OutlinedButton(onClick = { vm.fgCalStart() }, enabled = fgReady) { Text(S(R.string.s493), color = SrmColors.Text) }
-                androidx.compose.material3.OutlinedTextField(
-                    revs, { revs = it.replace(',', '.') }, label = { Text(S(R.string.s165), maxLines = 1, softWrap = false) }, singleLine = true,
-                    modifier = Modifier.weight(1f),
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
-                )
-                Button(onClick = { vm.fgCalApply(revs.toFloatOrNull() ?: 0f) }, enabled = fgReady,
-                    colors = ButtonDefaults.buttonColors(SrmColors.Accent, SrmColors.Ink)) { Text(S(R.string.s166), fontWeight = FontWeight.Bold) }
+                when (fgStage) {
+                    0 -> OutlinedButton(onClick = { vm.fgCalStart() }, enabled = fgReady) { Text(S(R.string.s493), color = SrmColors.Text) }
+                    1 -> OutlinedButton(onClick = { vm.fgCalCancel() }) { Text(S(R.string.s148), color = SrmColors.Text) }
+                    else -> {
+                        OutlinedButton(onClick = { vm.fgCalJog() }, enabled = fgStage == 2) { Text(S(R.string.s494), color = SrmColors.Text) }
+                        Button(onClick = { vm.fgCalApply() }, enabled = fgStage == 2,
+                            colors = ButtonDefaults.buttonColors(SrmColors.Accent, SrmColors.Ink)) { Text(S(R.string.s496), fontWeight = FontWeight.Bold) }
+                        TextButton(onClick = { vm.fgCalCancel() }) { Text(S(R.string.s148), color = SrmColors.Muted) }
+                    }
+                }
             }
             RowDivider()
             val mixMsg by vm.mixTest.collectAsState()

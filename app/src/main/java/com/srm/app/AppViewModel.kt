@@ -27,7 +27,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -313,6 +312,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---- калибровка FG и проверка парковки мешалки ----
+    private val FG_CAL_REVS = 20   // сколько оборотов мешалка делает при калибровке FG
     private val _fgCal = MutableStateFlow("")
     val fgCal: StateFlow<String> = _fgCal.asStateFlow()
     @Volatile private var calStartPulses = 0
@@ -355,50 +355,79 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun mixTestStop() { mixTestJob?.cancel() }
 
-    private val _fgCalRunning = MutableStateFlow(false)
-    val fgCalRunning: StateFlow<Boolean> = _fgCalRunning.asStateFlow()
-    private val fgCalStopReq = MutableStateFlow(false)
+    /** 0 — ничего, 1 — мешалка делает обороты, 2 — доводка до метки. */
+    private val _fgCalStage = MutableStateFlow(0)
+    val fgCalStage: StateFlow<Int> = _fgCalStage.asStateFlow()
+    private var fgCalS0 = 0
+    private var fgCalJob: kotlinx.coroutines.Job? = null
+
+    private fun fgCalPulses() = (ble.state.value.fgPulses - fgCalS0) and 0xFFFF
 
     fun fgCalStart() {
-        if (runner.isActive || service.isActive || _alarm.value || ble.link.value != com.srm.app.ble.LinkState.READY || ble.demo.value || _fgCalRunning.value) return
+        if (runner.isActive || service.isActive || _alarm.value || ble.link.value != com.srm.app.ble.LinkState.READY || ble.demo.value || _fgCalStage.value == 1) return
         if (!ble.state.value.opt2Bottom) {
             _fgCal.value = S(R.string.s014)
             warn()
             return
         }
-        viewModelScope.launch {
+        fgCalJob = viewModelScope.launch {
             val speed = 5   // прошивка растягивает 1…100 % на 40…100 % ШИМ: 5 % это примерно 43 % ШИМ, самый медленный уверенный ход
-            val s0 = ble.state.value.fgPulses   // мотор стоит, значение точное
-            fgCalStopReq.value = false
-            _fgCalRunning.value = true
-            _fgCal.value = S(R.string.s495)
+            val ppr = ble.state.value.fgPpr.takeIf { it > 1f } ?: 60f
+            // останавливаемся чуть не доходя до метки: дальше только шажки вперёд
+            val target = Math.round(FG_CAL_REVS * ppr) - 4
+            fgCalS0 = ble.state.value.fgPulses   // мотор стоит, значение точное
+            calPulses = 0
+            _fgCalStage.value = 1
+            _fgCal.value = S(R.string.s495, FG_CAL_REVS)
             try {
                 machine.run(Node.MIXER, speed)
-                // крутится до нажатия «Стоп по метке», но не дольше 2 минут
-                kotlinx.coroutines.withTimeoutOrNull(120_000L) { fgCalStopReq.first { it } }
-            } finally {
+                val t0 = System.currentTimeMillis()
+                while (fgCalPulses() < target && System.currentTimeMillis() - t0 < 180_000L) kotlinx.coroutines.delay(20)
+            } catch (e: kotlinx.coroutines.CancellationException) {
                 machine.stop(Node.MIXER)
-                _fgCalRunning.value = false
+                _fgCalStage.value = 0
+                _fgCal.value = ""
+                throw e
             }
+            machine.stop(Node.MIXER)
             kotlinx.coroutines.delay(1500)   // дать провернуться по инерции
-            val s1 = ble.state.value.fgPulses
-            calPulses = (s1 - s0) and 0xFFFF
+            calPulses = fgCalPulses()
+            _fgCalStage.value = 2
             _fgCal.value = S(R.string.s016, calPulses)
             if (_settings.value.sound) sounds.done()
         }
     }
 
-    fun fgCalStop() { fgCalStopReq.value = true }
+    fun fgCalCancel() { fgCalJob?.cancel(); _fgCalStage.value = 0; _fgCal.value = "" }
 
-    fun fgCalApply(revs: Float) {
-        if (calPulses <= 0 || revs <= 0f) { _fgCal.value = S(R.string.s017); return }
-        val ppr = calPulses / revs
+    /** Шажок вперёд (против часовой, как и вращение при калибровке): 1–3 импульса. */
+    fun fgCalJog() {
+        if (_fgCalStage.value != 2 || ble.link.value != com.srm.app.ble.LinkState.READY) return
+        fgCalJob = viewModelScope.launch {
+            _fgCalStage.value = 3
+            try {
+                machine.run(Node.MIXER, 5)
+                kotlinx.coroutines.delay(90)
+            } finally {
+                machine.stop(Node.MIXER)
+            }
+            kotlinx.coroutines.delay(700)
+            calPulses = fgCalPulses()
+            _fgCalStage.value = 2
+            _fgCal.value = S(R.string.s016, calPulses)
+        }
+    }
+
+    fun fgCalApply() {
+        if (_fgCalStage.value != 2 || calPulses <= 0) { _fgCal.value = S(R.string.s017); return }
+        val ppr = calPulses / FG_CAL_REVS.toFloat()
         val v = Math.round(ppr * 100f)
         if (v !in 1000..32000) { _fgCal.value = S(R.string.s018, "%.2f".format(ppr)); return }
         ble.send(com.srm.app.ble.SrmProtocol.command(com.srm.app.ble.SrmProtocol.CMD_FG_CAL2, 0, v))
         mark("fg")
         _fgCal.value = S(R.string.s019, "%.2f".format(v / 100f))
         calPulses = 0
+        _fgCalStage.value = 0
     }
 
     fun parkTest() {
