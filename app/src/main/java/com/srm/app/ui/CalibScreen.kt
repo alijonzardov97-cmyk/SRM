@@ -150,13 +150,15 @@ fun CalibScreen(vm: AppViewModel) {
             Text(S(R.string.s158), color = SrmColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 if (link != LinkState.READY || st.fgPpr <= 0f) S(R.string.s159)
-                else S(R.string.s162, fmt1(st.mixerAngleDeg), if (st.zeroValid) S(R.string.s160) else S(R.string.s161), fmt1(st.fgPpr), markText(marks["fg"])),
+                else S(R.string.s162, fmt1(st.mixerAngleDeg), if (st.zeroValid) S(R.string.s160) else S(R.string.s161), String.format(java.util.Locale.US, "%.2f", st.fgPpr), markText(marks["fg"])),
                 color = SrmColors.Muted, fontSize = 12.sp,
             )
             Text(S(R.string.s163), color = SrmColors.Muted, fontSize = 12.sp)
             if (cal.isNotEmpty()) Text(cal, color = SrmColors.Text, fontSize = 14.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { vm.fgCalStart() }, enabled = fgReady) { Text(S(R.string.s164), color = SrmColors.Text) }
+                val fgRun by vm.fgCalRunning.collectAsState()
+                if (fgRun) Button(onClick = { vm.fgCalStop() }, colors = ButtonDefaults.buttonColors(SrmColors.Accent, SrmColors.Ink)) { Text(S(R.string.s494), fontWeight = FontWeight.Bold) }
+                else OutlinedButton(onClick = { vm.fgCalStart() }, enabled = fgReady) { Text(S(R.string.s493), color = SrmColors.Text) }
                 androidx.compose.material3.OutlinedTextField(
                     revs, { revs = it.replace(',', '.') }, label = { Text(S(R.string.s165), maxLines = 1, softWrap = false) }, singleLine = true,
                     modifier = Modifier.weight(1f),

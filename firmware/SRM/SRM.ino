@@ -19,7 +19,7 @@ static const char* STATE_UUID   = "6e5a0003-5352-4d00-a000-000000000001";
 static const char* OTA_CTRL_UUID = "6e5a0004-5352-4d00-a000-000000000001";
 static const char* OTA_DATA_UUID = "6e5a0005-5352-4d00-a000-000000000001";
 
-enum Cmd : uint8_t { CMD_SET = 1, CMD_STOP = 2, CMD_STOP_ALL = 3, CMD_PING = 4, CMD_TARE = 5, CMD_ZERO_VAC = 6, CMD_CAL_SCALE = 7, CMD_LOCK = 8, CMD_MIX_TURNS = 9, CMD_MIX_PARK = 10, CMD_MIX_ZERO = 11, CMD_FG_CAL = 12 };
+enum Cmd : uint8_t { CMD_SET = 1, CMD_STOP = 2, CMD_STOP_ALL = 3, CMD_PING = 4, CMD_TARE = 5, CMD_ZERO_VAC = 6, CMD_CAL_SCALE = 7, CMD_LOCK = 8, CMD_MIX_TURNS = 9, CMD_MIX_PARK = 10, CMD_MIX_ZERO = 11, CMD_FG_CAL = 12, CMD_FG_CAL2 = 13 };
 enum Node : uint8_t { N_PUMP_A = 1, N_PUMP_B, N_PUMP_C, N_AUGER, N_LIFT, N_MIXER, N_VIBRO, N_LED, N_VALVE };
 
 // объявлено выше всех функций: Arduino IDE сама вставляет прототипы перед первой функцией
@@ -262,6 +262,9 @@ static uint32_t parkStartMs = 0;
 static uint8_t parkPhase = 0;               // 1 быстрый подход, 2 порция, 3 пауза и проверка
 static uint32_t parkPhaseMs = 0, parkJogMs = PARK_JOG_MS, parkJogP0 = 0;
 static uint8_t parkLaps = 0;
+static float parkCoast = PARK_COAST_PULSES;   // сколько импульсов мешалка проходит по инерции после остановки с ползущей скорости (подстраивается)
+static int32_t parkStopAngle = 0;
+static bool parkMeasure = false;
 static int parkSp = 15;
 static void IRAM_ATTR fgIsr() {
     uint32_t t = micros();
@@ -461,7 +464,8 @@ static void handle(const Packet& p) {
             parkStartMs = millis();
             parkSp = sp; parkLaps = 0; parkJogMs = PARK_JOG_MS;
             if (fgPpr - cur > PARK_FINE_ZONE_PULSES) { parkPhase = 1; setNode(N_MIXER, sp); }   // далеко: быстрый подход
-            else { parkPhase = 3; parkPhaseMs = millis(); }                                      // близко: сразу подгонка порциями
+            else if (cur > fgPpr * 0.5f) { parkPhase = 4; setNode(N_MIXER, PARK_JOG_PCT); }       // близко, до нуля не дошли: плавный подход на ползущей скорости
+            else { parkPhase = 3; parkPhaseMs = millis(); }                                      // чуть за нулём: проверка и при необходимости лишний круг
             break;
         }
         case CMD_MIX_ZERO:
@@ -472,6 +476,14 @@ static void handle(const Packet& p) {
             // value = импульсов на оборот ×10; хранится в памяти, ноль после этого надо задать заново
             if (p.value >= 10) {
                 fgPpr = p.value / 10.0f;
+                prefs.putFloat("fgppr", fgPpr);
+                zeroValid = false;
+            }
+            break;
+        case CMD_FG_CAL2:
+            // value = импульсов на оборот ×100 (точность 0,01); ноль после этого надо задать заново
+            if (p.value >= 1000) {
+                fgPpr = p.value / 100.0f;
                 prefs.putFloat("fgppr", fgPpr);
                 zeroValid = false;
             }
@@ -515,7 +527,7 @@ static void handle(const Packet& p) {
 
 static void sendState() {
     if (!connected || !stateChar) return;
-    uint8_t b[29] = {0};
+    uint8_t b[31] = {0};
     b[0] = 1;
     b[1] = (optTop() ? 1 : 0) | (optBottom() ? 2 : 0) | (valveOpen ? 4 : 0) | (error ? 8 : 0) | (turnJob ? 16 : 0) | (turnDone ? 32 : 0) | (mixerFault ? 64 : 0) | (liftFault ? 128 : 0);
     int16_t vac = (int16_t)lroundf(vacuumKpa * 10.0f);
@@ -539,6 +551,8 @@ static void sendState() {
     b[26] = (pcaOk ? 1 : 0) | (gpio_get_level((gpio_num_t)PIN_SDA) ? 2 : 0) | (gpio_get_level((gpio_num_t)PIN_SCL) ? 4 : 0);   // PCA9685 отвечает, уровни SDA/SCL в покое
     b[27] = pcaFails;
     b[28] = pcaOk ? pcaAddr : i2cFound;                                                     // адрес, который откликается на шине
+    uint16_t pprX100 = (uint16_t)lroundf(fgPpr * 100.0f);
+    b[29] = pprX100 & 0xFF; b[30] = (pprX100 >> 8) & 0xFF;                               // импульсов на оборот ×100
     stateChar->setValue(b, sizeof(b));
     stateChar->notify();
 }
@@ -775,7 +789,14 @@ void loop() {
             float rem = fgPpr - cur;                              // сколько импульсов до нуля (вращение против часовой)
             if (nowMs - parkStartMs > PARK_TIMEOUT_MS) { stopNode(N_MIXER); parkJob = false; mixerFault = true; }
             else if (parkPhase == 1) {
-                if (rem <= PARK_FINE_ZONE_PULSES) { stopNode(N_MIXER); parkPhase = 3; parkPhaseMs = nowMs; }
+                if (rem <= PARK_FINE_ZONE_PULSES) { setNode(N_MIXER, PARK_JOG_PCT); parkPhase = 4; }   // замедляемся до ползущей скорости без остановки
+            } else if (parkPhase == 4) {
+                // плавный подход: стоп за parkCoast импульсов до нуля, остальное доедет по инерции
+                if (rem <= parkCoast || parkInTol()) {
+                    stopNode(N_MIXER);
+                    parkStopAngle = mixAngleP; parkMeasure = true;
+                    parkPhase = 3; parkPhaseMs = nowMs;
+                }
             } else if (parkPhase == 2) {
                 if (nowMs - parkPhaseMs >= parkJogMs) {
                     stopNode(N_MIXER);
@@ -783,6 +804,11 @@ void loop() {
                     parkPhase = 3; parkPhaseMs = nowMs;
                 }
             } else if (parkPhase == 3 && nowMs - parkPhaseMs >= PARK_SETTLE_MS) {
+                if (parkMeasure) {   // измерили выбег после остановки: уточняем оценку
+                    float d = fabsf((float)(mixAngleP - parkStopAngle));
+                    parkCoast = constrain(0.6f * parkCoast + 0.4f * d, 0.0f, PARK_COAST_MAX_PULSES);
+                    parkMeasure = false;
+                }
                 if (parkInTol()) { parkJob = false; parkDone = true; parkPhase = 0; }
                 else if (cur > fgPpr * 0.5f) {                    // не дошли до нуля: ещё порция
                     parkJogP0 = fgPulses;

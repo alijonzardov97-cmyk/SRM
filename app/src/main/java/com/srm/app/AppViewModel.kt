@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -354,8 +355,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun mixTestStop() { mixTestJob?.cancel() }
 
+    private val _fgCalRunning = MutableStateFlow(false)
+    val fgCalRunning: StateFlow<Boolean> = _fgCalRunning.asStateFlow()
+    private val fgCalStopReq = MutableStateFlow(false)
+
     fun fgCalStart() {
-        if (runner.isActive || service.isActive || _alarm.value || ble.link.value != com.srm.app.ble.LinkState.READY || ble.demo.value) return
+        if (runner.isActive || service.isActive || _alarm.value || ble.link.value != com.srm.app.ble.LinkState.READY || ble.demo.value || _fgCalRunning.value) return
         if (!ble.state.value.opt2Bottom) {
             _fgCal.value = S(R.string.s014)
             warn()
@@ -363,11 +368,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             val speed = 5   // прошивка растягивает 1…100 % на 40…100 % ШИМ: 5 % это примерно 43 % ШИМ, самый медленный уверенный ход
-            val s0 = ble.state.value.fgPulses
-            _fgCal.value = S(R.string.s015)
-            machine.run(Node.MIXER, speed)
-            kotlinx.coroutines.delay(10000)
-            machine.stop(Node.MIXER)
+            val s0 = ble.state.value.fgPulses   // мотор стоит, значение точное
+            fgCalStopReq.value = false
+            _fgCalRunning.value = true
+            _fgCal.value = S(R.string.s495)
+            try {
+                machine.run(Node.MIXER, speed)
+                // крутится до нажатия «Стоп по метке», но не дольше 2 минут
+                kotlinx.coroutines.withTimeoutOrNull(120_000L) { fgCalStopReq.first { it } }
+            } finally {
+                machine.stop(Node.MIXER)
+                _fgCalRunning.value = false
+            }
             kotlinx.coroutines.delay(1500)   // дать провернуться по инерции
             val s1 = ble.state.value.fgPulses
             calPulses = (s1 - s0) and 0xFFFF
@@ -376,14 +388,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun fgCalStop() { fgCalStopReq.value = true }
+
     fun fgCalApply(revs: Float) {
         if (calPulses <= 0 || revs <= 0f) { _fgCal.value = S(R.string.s017); return }
         val ppr = calPulses / revs
-        val v = Math.round(ppr * 10f)
-        if (v !in 10..32000) { _fgCal.value = S(R.string.s018, "%.1f".format(ppr)); return }
-        ble.send(com.srm.app.ble.SrmProtocol.command(com.srm.app.ble.SrmProtocol.CMD_FG_CAL, 0, v))
+        val v = Math.round(ppr * 100f)
+        if (v !in 1000..32000) { _fgCal.value = S(R.string.s018, "%.2f".format(ppr)); return }
+        ble.send(com.srm.app.ble.SrmProtocol.command(com.srm.app.ble.SrmProtocol.CMD_FG_CAL2, 0, v))
         mark("fg")
-        _fgCal.value = S(R.string.s019, "%.1f".format(v / 10f))
+        _fgCal.value = S(R.string.s019, "%.2f".format(v / 100f))
         calPulses = 0
     }
 

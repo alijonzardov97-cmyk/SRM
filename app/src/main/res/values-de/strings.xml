@@ -16,7 +16,7 @@
     <string name="s014">Der Rührer dreht nur unten: bis zum unteren Endschalter absenken (Taste „unten“ am Gerät)</string>
     <string name="s015">Der Rührer dreht 10 s, zählen Sie die Umdrehungen der Abtriebswelle …</string>
     <string name="s016">Gezählte Impulse: %1$s. Geben Sie die Umdrehungen der Abtriebswelle ein und tippen Sie auf „Übernehmen“</string>
-    <string name="s017">Zuerst „Start 10 s“ ausführen</string>
+    <string name="s017">Zuerst „Start“ und „Stopp an Markierung“ ausführen</string>
     <string name="s018">Seltsamer Wert (%1$s). Prüfen Sie die Umdrehungszahl</string>
     <string name="s019">Gespeichert: %1$s Impulse pro Umdrehung. Die Nullstellung wurde zurückgesetzt: mit den Tasten am Gerät neu setzen</string>
     <string name="s020">Das Parken wird nur unten geprüft: Rührer bis zum unteren Endschalter absenken</string>
@@ -433,7 +433,7 @@
     <string name="s431">Kalibrierung nicht abgeschlossen</string>
     <string name="s432">Leerer Becher auf der Waage, der Schlauch dieser Einheit in seinem Behälter. Die Einheit läuft %1$s s, die App berechnet Gramm pro Sekunde.</string>
     <string name="s433">Aktuell %1$s g/s</string>
-    <string name="s434">Der Rührer dreht 10 s, nur unten. Mit der Taste „unten“ am Gerät absenken, „Start“ tippen, die Umdrehungen der Abtriebswelle zählen und die Zahl eingeben. Der Schritt kann übersprungen werden: Die Platine behält den alten Wert.</string>
+    <string name="s434">Der Rührer dreht nur unten. Mit der Taste „unten“ am Gerät absenken, „Start“ tippen, die Umdrehungen der Abtriebswelle an der Markierung zählen (am besten 20–30) und „Stopp an Markierung“ tippen, wenn die Markierung die letzte Umdrehung passiert. Die Anzahl der Umdrehungen eingeben. Der Schritt kann übersprungen werden: Die Platine behält den alten Wert.</string>
     <string name="s435">Noch keine Firmware-Releases auf GitHub</string>
     <string name="s436">Netzwerkfehler</string>
     <string name="s437">Keine Verbindung zu GitHub: %1$s</string>
@@ -494,4 +494,7 @@
     <string name="s490">Kein Vakuum unter der Haube. Haube andrücken und Vakuum einschalten</string>
     <string name="s491">Vakuum verloren. Wiederherstellen und auf Weiter tippen</string>
     <string name="s492">Vakuum nicht innerhalb von 15 s abgelassen, Haube nicht abnehmen</string>
+    <string name="s493">Start</string>
+    <string name="s494">Stopp an Markierung</string>
+    <string name="s495">Der Rührer dreht. Umdrehungen an der Markierung zählen und „Stopp an Markierung“ tippen, wenn die Markierung die letzte Umdrehung passiert (am besten 20–30 Umdrehungen, höchstens 2 Minuten)</string>
 </resources>

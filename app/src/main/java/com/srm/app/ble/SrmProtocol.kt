@@ -22,6 +22,7 @@ object SrmProtocol {
     const val CMD_MIX_TURNS = 0x09     // node = скорость %, value = обороты ×10 по часовой (отвинчивание), считает плата по FG
     const val CMD_MIX_PARK = 0x0A      // node = скорость %: повернуть мешалку против часовой до нулевого угла
     const val CMD_MIX_ZERO = 0x0B      // принять текущий угол мешалки за ноль
+    const val CMD_FG_CAL2 = 0x0D       // value = импульсов FG на оборот ×100 (точность 0,01, хранится на плате)
     const val CMD_FG_CAL = 0x0C        // value = импульсов FG на оборот выходного вала ×10 (хранится на плате)
     const val CMD_LOCK = 0x08          // value 1 = заблокировать сенсорные кнопки на приборе (держится 1,5 с, повторять), 0 = снять
     const val CMD_CAL_SCALE = 0x07     // value = масса эталона в граммах на весах
@@ -55,6 +56,7 @@ object SrmProtocol {
         val i2cFlags = if (i2c) b.get().toInt() and 0xFF else 0
         val pcaFails = if (i2c) b.get().toInt() and 0xFF else 0
         val i2cAddr = if (i2c) b.get().toInt() and 0xFF else 0
+        val ppr100 = if (data.size >= 31) b.short.toInt() and 0xFFFF else 0
         return DeviceState(
             opt1Top = flags and 1 != 0,
             opt2Bottom = flags and 2 != 0,
@@ -75,7 +77,7 @@ object SrmProtocol {
             parkBusy = flags2 and 2 != 0,
             parkDone = flags2 and 4 != 0,
             atZero = flags2 and 8 != 0,
-            fgPpr = ppr / 10f,
+            fgPpr = if (ppr100 > 0) ppr100 / 100f else ppr / 10f,
             hxDebug = dbg,
             hxRaw = rawHx,
             hxNoiseG = p2p / 100f,

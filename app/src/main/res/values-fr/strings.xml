@@ -16,7 +16,7 @@
     <string name="s014">Le mélangeur ne tourne qu\'en bas : descendez-le jusqu\'à la fin de course basse (bouton « bas » de l\'appareil)</string>
     <string name="s015">Le mélangeur tourne 10 s, comptez les tours de l\'arbre de sortie…</string>
     <string name="s016">Impulsions comptées : %1$s. Saisissez le nombre de tours de l\'arbre de sortie et appuyez sur « Appliquer »</string>
-    <string name="s017">Lancez d\'abord « Démarrer 10 s »</string>
+    <string name="s017">Lancez d\'abord « Démarrer » et « Arrêt au repère »</string>
     <string name="s018">Valeur étrange (%1$s). Vérifiez le nombre de tours</string>
     <string name="s019">Enregistré : %1$s impulsions par tour. La position zéro a été réinitialisée : définissez-la avec les boutons de l\'appareil</string>
     <string name="s020">Le stationnement ne se vérifie qu\'en bas : descendez le mélangeur jusqu\'à la fin de course basse</string>
@@ -433,7 +433,7 @@
     <string name="s431">Étalonnage non terminé</string>
     <string name="s432">Gobelet vide sur la balance, le tuyau de ce module dans son réservoir. Le module fonctionne %1$s s et l\'appli calcule les grammes par seconde.</string>
     <string name="s433">Actuellement %1$s g/s</string>
-    <string name="s434">Le mélangeur tourne 10 s, uniquement en bas. Descendez-le avec le bouton « bas » de l\'appareil, appuyez sur « Démarrer », comptez les tours de l\'arbre de sortie et saisissez le nombre. Vous pouvez passer cette étape : la carte garde l\'ancienne valeur.</string>
+    <string name="s434">Le mélangeur tourne uniquement en bas. Descendez-le avec le bouton « bas » de l\'appareil, appuyez sur « Démarrer », comptez les tours de l\'arbre de sortie au repère (idéalement 20 à 30) et appuyez sur « Arrêt au repère » quand le repère passe le dernier tour. Saisissez le nombre de tours. Vous pouvez passer cette étape : la carte garde l\'ancienne valeur.</string>
     <string name="s435">Pas encore de versions du firmware sur GitHub</string>
     <string name="s436">erreur réseau</string>
     <string name="s437">Pas de connexion à GitHub : %1$s</string>
@@ -494,4 +494,7 @@
     <string name="s490">Pas de vide sous le dôme. Appuyez sur le dôme et activez le vide</string>
     <string name="s491">Vide perdu. Rétablissez-le et appuyez sur Continuer</string>
     <string name="s492">Vide non relâché en 15 s, ne retirez pas le dôme</string>
+    <string name="s493">Démarrer</string>
+    <string name="s494">Arrêt au repère</string>
+    <string name="s495">Le mélangeur tourne. Comptez les tours au repère et appuyez sur « Arrêt au repère » quand le repère passe le dernier tour (idéalement 20 à 30 tours, 2 minutes au maximum)</string>
 </resources>

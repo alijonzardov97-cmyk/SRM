@@ -90,6 +90,7 @@ fun WizardScreen(vm: AppViewModel) {
     val alarm by vm.alarm.collectAsState()
     val busyReason by vm.busy.collectAsState()
     val fgText by vm.fgCal.collectAsState()
+    val fgRunning by vm.fgCalRunning.collectAsState()
 
     val canStart = link == LinkState.READY && busyReason == null
     var idx by remember { mutableIntStateOf(START) }
@@ -211,7 +212,7 @@ fun WizardScreen(vm: AppViewModel) {
                     step, acted, startedAt, prevRate, calib, marks, cui.node, cui.secondsLeft, cui.message, st.weightG, st.vacuumKpa, fgText,
                     revs, { revs = it.replace(',', '.') }, canStart, !demo && !alarm,
                     stable = stable, knownG = knownG, onKnownG = { knownG = it.filter { c -> c.isDigit() } },
-                    onStartFg = { vm.fgCalStart() },
+                    onStartFg = { vm.fgCalStart() }, fgRunning = fgRunning, onStopFg = { vm.fgCalStop() },
                 )
             }
         }
@@ -288,6 +289,7 @@ private fun StepBody(
     runningNode: Node?, secondsLeft: Int, message: String?, weight: Float, vacuum: Float, fgText: String,
     revs: String, onRevs: (String) -> Unit, canStart: Boolean, fgAllowed: Boolean,
     stable: Boolean, knownG: String, onKnownG: (String) -> Unit, onStartFg: () -> Unit,
+    fgRunning: Boolean = false, onStopFg: () -> Unit = {},
 ) {
     val nodeResult = step.kind == Kind.NODE && runningNode != step.node && acted && (calib[step.node!!]?.at ?: 0L) >= startedAt
     GlassCard {
@@ -369,7 +371,8 @@ private fun StepBody(
                     val fgDone = (marks["fg"] ?: 0L) >= startedAt && startedAt > 0L
                     Text(S(R.string.s434),
                         color = SrmColors.Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
-                    OutlinedButton(onClick = onStartFg, enabled = canStart && fgAllowed) { Text(S(R.string.s164), color = SrmColors.Text) }
+                    if (fgRunning) Button(onClick = onStopFg, colors = ButtonDefaults.buttonColors(SrmColors.Accent, SrmColors.Ink)) { Text(S(R.string.s494), fontWeight = FontWeight.Bold) }
+                    else OutlinedButton(onClick = onStartFg, enabled = canStart && fgAllowed) { Text(S(R.string.s493), color = SrmColors.Text) }
                     OutlinedTextField(
                         revs, onRevs, label = { Text(S(R.string.s165)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
